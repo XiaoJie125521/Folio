@@ -1,6 +1,6 @@
 'use strict';
 /**
- * TeXora preload bridge. Keeps the renderer sandboxed: only these calls are reachable.
+ * Folio preload bridge. Keeps the renderer sandboxed: only these calls are reachable.
  */
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
@@ -13,7 +13,6 @@ function applyBootAppearance() {
   if (!style && !theme) return true;
   if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
   if (style === 'claude' || style === 'apple') root.dataset.style = style;
-  if (params.get('bootVibrancy') === '1') root.setAttribute('data-vibrancy', '');
   if (params.get('bootCompact') === '1') root.setAttribute('data-compact', '');
   if (params.get('bootReduceMotion') === '1') root.setAttribute('data-reduce-motion', '1');
   return true;
@@ -67,7 +66,6 @@ const api = {
     onPopoutGoto: cb => on('pdf:popoutGoto', cb),
     onPopoutFlash: cb => on('pdf:popoutFlash', cb)
   },
-  update: { check: () => invoke('update:check') },
   overleaf: {
     login: () => invoke('overleaf:login'), logout: () => invoke('overleaf:logout'),
     onLoginComplete: cb => on('overleaf:loginComplete',cb),
@@ -256,4 +254,4 @@ const api = {
   assetUrl
 };
 
-contextBridge.exposeInMainWorld('texora', api);
+contextBridge.exposeInMainWorld('folio', api);

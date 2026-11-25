@@ -1,12 +1,11 @@
 import {workspaceWidths} from './js/workspace-layout.js';
 import { definedEnvironmentNames } from './js/environment-input.js';
 /**
- * TeXora renderer entry: boot, layout, documents, build pipeline, panels.
+ * Folio renderer entry: boot, layout, documents, build pipeline, panels.
  */
 import { ctx } from './js/ctx.js';
 import { openOverleaf, openOverleafSettings } from './js/overleaf-ui.js';
 import { playOverleafTransition } from './js/overleaf-transition.js';
-import { openUpdateDownload } from './js/external-links.js';
 import { enumLabelEdit } from './js/live-math.js';
 import { packageInsertion } from './js/code-blocks.js';
 import { projectOutline } from './js/project-outline.js';
@@ -31,7 +30,7 @@ import { normalizeAccent, accentInk } from './js/apple-look.js';
 import {
   $, $$, el, icon, escapeHtml, toast, joinPath, baseName, extOf, relPath, isPathInside, debounce, clamp, textStats, formatBytes, copyText, openMenu, openPopover, fileIcon } from './js/util.js';
 
-const api = window.texora;
+const api = window.folio;
 ctx.api = api;
 
 let info = null;
@@ -190,16 +189,10 @@ async function boot() {
 
   if (info.capture?.enabled) await applyCaptureView();
 
-  window.__texora = ctx;
+  window.__folio = ctx;
   if(info.initialFile)await openDocument(info.initialFile,{silent:true});
   for(const target of await api.takeOpenTargets())await openTarget(target);
   api.ready();
-  setTimeout(() => {
-    const g = ctx.state.settings?.general || {};
-    if (g.autoCheckUpdates !== false && Date.now() - Number(g.lastUpdateCheck || 0) > 24 * 3600 * 1000) {
-      checkUpdates(false);
-    }
-  }, 5000);
   requestAnimationFrame(() => document.body.classList.add('ready'));
 }
 
@@ -262,15 +255,14 @@ function resolveTheme(pref) {
 }
 
 /**
- * Apple style on macOS: the main process turns on window vibrancy and reports the system accent.
- * Other styles (and the PDF pop-out) get an opaque window and no accent override.
+ * Matches the window colour to the style; the Apple style on macOS also takes the system accent.
+ * Other styles (and the PDF pop-out) get no accent override.
  */
 function syncWindowLook(style, theme) {
   const root = document.documentElement;
   if (new URLSearchParams(window.location.search).get('pdfPopout') === '1') return;
   Promise.resolve(api.window.look?.({ style, theme })).then((look) => {
     if (root.dataset.style !== style) return; // a later switch already ran
-    root.toggleAttribute('data-vibrancy', Boolean(look?.vibrancy));
     setAppleAccent(style === 'apple' ? look?.accent : null);
   }).catch(() => {});
 }
@@ -301,10 +293,10 @@ function applyAppearance({ initial = false } = {}) {
   document.documentElement.setAttribute('data-reduce-motion', s.appearance.reduceMotion ? '1' : '0');
   syncRibbon();
   scheduleWorkspaceLayout();
-  let custom = document.getElementById('texora-custom-css');
+  let custom = document.getElementById('folio-custom-css');
   if (!custom) {
     custom = document.createElement('style');
-    custom.id = 'texora-custom-css';
+    custom.id = 'folio-custom-css';
     document.head.appendChild(custom);
   }
   custom.textContent = s.appearance.customCss || '';
@@ -331,7 +323,6 @@ function wireWindowControls() {
     api.window.toggleMaximize();
   });
   $('#themeToggle').addEventListener('click', () => ctx.cmd('view.toggleTheme'));
-  $('#updateBtn').addEventListener('click', async () => { const btn=$('#updateBtn');if(btn.disabled)return;btn.disabled=true;try{await checkUpdates(true);}finally{btn.disabled=false;} });
   $('#settingsBtn').addEventListener('click', () => ctx.cmd('settings.open'));
   $('#commandBar').addEventListener('click', () => ctx.commands.openPalette());
   $('#brand').addEventListener('click', () => ctx.cmd('view.sidebar', 'files'));
@@ -897,7 +888,7 @@ async function onProjectOpened(proj, { openRoot = true, silent = false } = {}) {
   previewSuspended = false;
   void openPreviewOnLoad(generation);
   $('#projectName').textContent = proj.name || baseName(proj.root);
-  document.title = `TeXora — ${proj.name || ''}`;
+  document.title = `Folio — ${proj.name || ''}`;
   await ctx.sidebar.refreshFiles();
   if (!current()) return;
   $('#sbRootName').textContent = proj.rootFile ? baseName(proj.rootFile) : '未识别主文档';
@@ -1091,7 +1082,7 @@ async function openOverleafLive(projectId, projectName = '') {
   ctx.state.envDefs = {};
   ctx.state.gitStatus = null;
   $('#projectName').textContent = `${res.name} · Overleaf 实时`;
-  document.title = `TeXora — ${res.name} (Overleaf 实时)`;
+  document.title = `Folio — ${res.name} (Overleaf 实时)`;
   $('#sbRootName').textContent = res.rootFile ? baseName(res.rootFile) : '未识别主文档';
   setBuildStatus('ok', 'Overleaf 实时已连接');
   previewSuspended = false;
@@ -1853,43 +1844,6 @@ async function openPreviewOnLoad(generation = previewGeneration) {
   }
 }
 
-async function checkUpdates(manual = false) {
-  if (checkUpdates._inFlight) return;
-  checkUpdates._inFlight = true;
-  try {
-    const res = await api.update.check().catch((err) => ({ ok: false, error: err.message }));
-    if (!res || !res.ok) {
-      if (manual) {
-        toast({
-          type: 'warn',
-          title: '无法检查更新',
-          body: res?.error || '网络请求失败，点击前往发布页查看',
-          timeout: 5200,
-          onClick: () => openUpdateDownload(api, {}, toast)
-        });
-      }
-      return;
-    }
-    const now = Date.now();
-    ctx.state.settings.general.lastUpdateCheck = now;
-    await api.settings.set('general.lastUpdateCheck', now);
-    if (!res.hasUpdate) {
-      if (manual) toast({ type: 'success', title: '已是最新版本', body: '当前 ' + res.current, timeout: 2600 });
-      return;
-    }
-    const go = await ctx.dialogs.confirm({
-      title: '发现新版本 ' + res.latest,
-      message: '当前版本 ' + res.current + '，最新版本 ' + res.latest + '。',
-      detail: String(res.notes || '').replace(/[#*_\u0060>]/g, '').slice(0, 500),
-      confirmText: '前往下载',
-      cancelText: '稍后'
-    });
-    if (go) await openUpdateDownload(api, res, toast);
-  } finally {
-    checkUpdates._inFlight = false;
-  }
-}
-
 async function runBuild(opts = {}) {
   const generation = previewGeneration;
   if (buildPreparing || ctx.state.build.running) return;
@@ -2031,7 +1985,7 @@ function handleBuildDone(result) {
   ctx.state.build.result = result;
   ctx.state.build.state = result.ok ? 'ok' : 'error';
   ctx.state.problems = [...(result.problems || [])];
-  if(!result.ok&&!ctx.state.problems.some(p=>p.severity==='error'))ctx.state.problems.push({severity:'error',file:result.rootFile||ctx.state.project.rootFile,line:0,message:result.error||'编译未成功，请查看原始日志末尾',source:'texora'});
+  if(!result.ok&&!ctx.state.problems.some(p=>p.severity==='error'))ctx.state.problems.push({severity:'error',file:result.rootFile||ctx.state.project.rootFile,line:0,message:result.error||'编译未成功，请查看原始日志末尾',source:'folio'});
   const errorCount=ctx.state.problems.filter(p=>p.severity==='error').length;
   if(!result.ok)ctx.state.log+='\n— 本次失败的日志末尾 —\n'+(result.transcriptTail||result.error||'未收到排版日志，请检查引擎与文件写入权限。')+'\n';
   ctx.preview.setBusy(false);
@@ -2315,7 +2269,7 @@ function wrapWith(command) {
   if (!ctx.editor.model) return;
   const sel = ctx.editor.editor.getSelection();
   const text = sel.isEmpty() ? '' : ctx.editor.model.getValueInRange(sel);
-  ctx.editor.editor.executeEdits('texora-wrap', [{ range: sel, text: `${command}{${text}}` }]);
+  ctx.editor.editor.executeEdits('folio-wrap', [{ range: sel, text: `${command}{${text}}` }]);
   ctx.editor.editor.focus();
 }
 
@@ -2329,7 +2283,7 @@ function insertBlock(code) {
   const lineContent = model.getLineContent(pos.lineNumber);
   const prefix = pos.column > 1 && lineContent.slice(0, pos.column - 1).trim() ? '\n' : '';
   const suffix = lineContent.slice(pos.column - 1).trim() ? '\n' : '';
-  ctx.editor.editor.executeEdits('texora-insert-block', [
+  ctx.editor.editor.executeEdits('folio-insert-block', [
     { range: { startLineNumber: pos.lineNumber, startColumn: pos.column, endLineNumber: pos.lineNumber, endColumn: pos.column }, text: prefix + code + suffix }
   ]);
   ctx.editor.editor.focus();
@@ -2375,7 +2329,7 @@ function applyFontSize(size) {
     const edit = toggleSize(ed.model.getValue(), ed.model.getOffsetAt(sel.getStartPosition()), ed.model.getOffsetAt(sel.getEndPosition()), size);
     const a = ed.model.getPositionAt(edit.start), b = ed.model.getPositionAt(edit.end);
     ed.editor.pushUndoStop();
-    ed.editor.executeEdits('texora-size', [{ range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column), text: edit.text }]);
+    ed.editor.executeEdits('folio-size', [{ range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column), text: edit.text }]);
     const x = ed.model.getPositionAt(edit.selectionStart), y = ed.model.getPositionAt(edit.selectionEnd);
     ed.editor.setSelection(new monaco.Selection(x.lineNumber, x.column, y.lineNumber, y.column));
   } else {
@@ -2420,7 +2374,7 @@ function insertAlignment(kind) {
   if (!ed.model) return;
   const sel = ed.editor.getSelection();
   const text = sel.isEmpty() ? '\n' : ed.model.getValueInRange(sel);
-  ed.editor.executeEdits('texora-align', [{ range: sel, text: `\\begin{${kind}}\n\t${text.trim()}\n\\end{${kind}}` }]);
+  ed.editor.executeEdits('folio-align', [{ range: sel, text: `\\begin{${kind}}\n\t${text.trim()}\n\\end{${kind}}` }]);
   ed.editor.focus();
 }
 
@@ -2449,7 +2403,7 @@ async function setEnumLabel(option) {
     const latest=enumLabelEdit(model.getValue(),model.getOffsetAt(editor.getPosition()),option);
     if(!latest)return;
     const a=model.getPositionAt(latest.start),b=model.getPositionAt(latest.end);
-    editor.executeEdits('texora-enum',[{range:{startLineNumber:a.lineNumber,startColumn:a.column,endLineNumber:b.lineNumber,endColumn:b.column},text:latest.text}]);
+    editor.executeEdits('folio-enum',[{range:{startLineNumber:a.lineNumber,startColumn:a.column,endLineNumber:b.lineNumber,endColumn:b.column},text:latest.text}]);
     if(option.includes('\\chinese') && ctx.state.settings.build.engine==='pdflatex') {ctx.state.settings.build.engine='xelatex';await api.settings.set('build.engine','xelatex');}
     editor.focus();
   } catch(error) { toast({type:'warn',title:'编号样式未应用',body:error.message}); }
@@ -2821,7 +2775,6 @@ ctx.app = {
   markDirty,
   cycleTab,
   runBuild,
-  checkUpdates,
   loadCachedPreview,
   stopBuild,
   cleanBuild,
@@ -2858,7 +2811,7 @@ ctx.app = {
   findInFile: () => openFind(false),
   replaceInFile: () => openFind(true),
   gotoLinePrompt: () => ctx.editor?.editor.getAction('editor.action.gotoLine')?.run(),
-  triggerSuggest: () => ctx.editor?.editor.trigger('texora', 'editor.action.triggerSuggest', {}),
+  triggerSuggest: () => ctx.editor?.editor.trigger('folio', 'editor.action.triggerSuggest', {}),
   toggleComment: () => ctx.editor?.editor.getAction('editor.action.commentLine')?.run(),
   duplicateLine: () => ctx.editor?.editor.getAction('editor.action.copyLinesDownAction')?.run(),
   openPdfPopout: async () => {
@@ -2909,5 +2862,5 @@ ctx.app = {
 // boot
 boot().catch((err) => {
   console.error('[boot]', err);
-  document.body.innerHTML = `<div style="padding:40px;font-family:system-ui;color:#e6e9f2;background:#0d0f16;height:100vh"><h2>TeXora 启动失败</h2><pre>${escapeHtml(err.stack || err.message)}</pre></div>`;
+  document.body.innerHTML = `<div style="padding:40px;font-family:system-ui;color:#e6e9f2;background:#0d0f16;height:100vh"><h2>Folio 启动失败</h2><pre>${escapeHtml(err.stack || err.message)}</pre></div>`;
 });

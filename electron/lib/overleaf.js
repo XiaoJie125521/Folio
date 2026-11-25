@@ -9,7 +9,7 @@ const hash = b => crypto.createHash('sha256').update(b).digest('hex');
 const valueAt = (o,n) => Object.hasOwn(o,n)?o[n]:null;
 const textFile = /\.(tex|ltx|bib|sty|cls|bst|txt|md|csv|json|yaml|yml|cfg|def|dtx|ins|tikz|pgf|asy|py|r|lua|sh)$/i;
 const digest = (name, b) => b ? hash(textFile.test(name) ? b.toString('utf8').replace(/\r\n/g, '\n') : b) : null;
-const ignored = /(^|\/)(\.git|\.texora|\.latex_cache|node_modules|\.cache)(\/|$)|\.(aux|log|out|toc|fls|fdb_latexmk|synctex(?:\.gz)?|nav|snm|vrb|bcf|blg|bbl|run\.xml)$/i;
+const ignored = /(^|\/)(\.git|\.folio|\.latex_cache|node_modules|\.cache)(\/|$)|\.(aux|log|out|toc|fls|fdb_latexmk|synctex(?:\.gz)?|nav|snm|vrb|bcf|blg|bbl|run\.xml)$/i;
 function safeName(name) {
   if (typeof name !== 'string' || name.includes('\\') || name.length > 220 || name.split('/').some(p => !p || p === '.' || p === '..' || /[\x00-\x1f<>:"|?*]/.test(p) || /[ .]$/.test(p) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p))) throw Error('项目含有 Windows 不支持或不安全的文件路径');
   return name;
@@ -74,7 +74,7 @@ class Overleaf {
   async exclusive(fn) {if(this.busy)throw Error('另一个 Overleaf 操作正在进行');this.busy=true;try{return await fn();}finally{this.busy=false;} }
   async projects() {
     const data=typeof this.transport.projectList==='function'?await this.transport.projectList():await this.transport.json('/user/projects');
-    if(!Array.isArray(data.projects))throw Error('Overleaf 项目列表格式已变化，请重新登录或更新 TeXora');
+    if(!Array.isArray(data.projects))throw Error('Overleaf 项目列表格式已变化，请重新登录或更新 Folio');
     return data.projects.map(p=>({id:p._id||p.id,name:String(p.name||'Untitled'),access:projectAccess(p)})).filter(p=>ID.test(p.id));
   }
   async remote(id,onProgress) {if(!ID.test(id))throw Error('无效的项目编号');const data=await this.transport.zip(`/project/${id}/download/zip`,onProgress);onProgress?.({phase:'extracting',filesCompleted:0,totalFiles:null});return unzip(data);}

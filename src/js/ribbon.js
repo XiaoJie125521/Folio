@@ -213,7 +213,7 @@ export function createRibbon() {
       { label: '批注（todonotes）', icon: 'message', onClick: () => ctx.app.insertTodo() },
       { separator: true },
       { label: '快捷键一览', icon: 'keyboard', onClick: () => ctx.dialogs.openShortcuts() },
-      { label: '关于 TeXora', icon: 'info', onClick: () => ctx.cmd('help.about') }
+      { label: '关于 Folio', icon: 'info', onClick: () => ctx.cmd('help.about') }
     ]
   };
 

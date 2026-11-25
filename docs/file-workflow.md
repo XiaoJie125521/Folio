@@ -2,7 +2,7 @@
 
 ## TeX 环境提示
 
-TeX Live 与 TinyTeX 使用 `tlmgr`，MiKTeX 使用 `mpm`，无需同时具备两个包管理器。TeXora 只调用当前发行版的管理器，避免把宏包装进另一套 TeX 的目录。
+TeX Live 与 TinyTeX 使用 `tlmgr`，MiKTeX 使用 `mpm`，无需同时具备两个包管理器。Folio 只调用当前发行版的管理器，避免把宏包装进另一套 TeX 的目录。
 
 环境检查区分可用的编译引擎与可选工具。缺少 ChkTeX、latexdiff 或某个局部预览渲染器，只影响相应辅助功能；完整 PDF 阅读使用随应用提供的 PDF.js。缺少全部编译引擎时才提示编译环境不可用。
 
@@ -10,11 +10,11 @@ TeX Live 与 TinyTeX 使用 `tlmgr`，MiKTeX 使用 `mpm`，无需同时具备�
 
 ## 从文件夹进入
 
-在 Windows 中将 `.tex` / `.ltx` 的打开方式设为 TeXora，双击后打开指定文件。程序已经运行时，文件交给现有窗口处理；切换项目遇到未保存内容会先提示保存。中文、空格路径均受支持。
+在 Windows 中将 `.tex` / `.ltx` 的打开方式设为 Folio，双击后打开指定文件。程序已经运行时，文件交给现有窗口处理；切换项目遇到未保存内容会先提示保存。中文、空格路径均受支持。
 
 直接双击主文件时使用该文件编译。子文件优先读取 `% !TeX root = ../main.tex`；没有指令时寻找附近目录的常见主文档。可在状态栏调整主文档。
 
-安装后，文件夹及文件夹空白处的右键菜单提供“用 TeXora 打开”（Windows 11 可能位于“显示更多选项”）。也可以拖入文件夹或文件，使用 Ctrl+O 打开文件夹、Ctrl+Shift+O 打开文档 / PDF。
+安装后，文件夹及文件夹空白处的右键菜单提供“用 Folio 打开”（Windows 11 可能位于“显示更多选项”）。也可以拖入文件夹或文件，使用 Ctrl+O 打开文件夹、Ctrl+Shift+O 打开文档 / PDF。
 
 ## 阅读 PDF
 
@@ -28,14 +28,14 @@ TeX Live 与 TinyTeX 使用 `tlmgr`，MiKTeX 使用 `mpm`，无需同时具备�
 
 ## 文件级 Agent 协作
 
-外部工具可直接编辑项目内的 `.tex`、`.bib` 等文本；TeXora 会检测磁盘变更。未保存的编辑器内容不被外部修改静默覆盖。
+外部工具可直接编辑项目内的 `.tex`、`.bib` 等文本；Folio 会检测磁盘变更。未保存的编辑器内容不被外部修改静默覆盖。
 
 无需操纵鼠标即可打开或编译：
 
 ```powershell
-& 'C:\Program Files\TeXora\TeXora.exe' --project='D:\论文项目'
-& 'C:\Program Files\TeXora\TeXora.exe' --open='D:\论文项目\chapters\绪论.tex'
-& 'C:\Program Files\TeXora\TeXora.exe' --build --project='D:\论文项目\main.tex' --engine=xelatex
+& 'C:\Program Files\Folio\Folio.exe' --project='D:\论文项目'
+& 'C:\Program Files\Folio\Folio.exe' --open='D:\论文项目\chapters\绪论.tex'
+& 'C:\Program Files\Folio\Folio.exe' --build --project='D:\论文项目\main.tex' --engine=xelatex
 ```
 
 请替换为实际安装路径。`--build` 不打开工作台，读取磁盘上的源码，沿用 TeX 设置与编译流程，输出包含 `ok`、PDF 路径、问题与日志末尾的 JSON；成功退出码为 0，失败为 1，缺少项目参数为 2。它不会替编辑器保存尚未落盘的内容，也不改变最近项目。

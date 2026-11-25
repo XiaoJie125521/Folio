@@ -1,6 +1,6 @@
 'use strict';
 /**
- * TeXora — Electron main process.
+ * Folio — Electron main process.
  * Serves the bundled UI over a privileged app:// protocol, wires IPC to the
  * TeX toolchain, keeps settings/history/state and supports screenshot capture
  * for automated visual verification.
@@ -25,8 +25,6 @@ const { OverleafLiveManager } = require('./lib/overleaf-live');
 const { GitService, findGit } = require('./lib/git');
 const { searchProject, replaceProject } = require('./lib/search');
 const { scanVault } = require('./lib/notes');
-const { checkForUpdates } = require('./lib/updater');
-const PKG = require('../package.json');
 const {launchTargets,resolveOpenTarget}=require('./lib/open-target');
 
 const { registerProtocols } = require('./lib/protocols');
@@ -35,7 +33,7 @@ const i18n = require('./lib/i18n');
 // Electron's own modules are left untouched; dialogs and menus go through these translating wrappers.
 const dialog = i18n.wrapDialog(electronDialog);
 const DIST = path.join(__dirname, '..', 'dist');
-app.setName('TeXora');
+app.setName('Folio');
 const isMac = process.platform === 'darwin';
 if (isMac) {
   const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
@@ -43,18 +41,18 @@ if (isMac) {
     '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin');
   process.env.PATH = [...new Set(dirs)].join(path.delimiter);
 }
-// Packaged builds keep the stable %APPDATA%\\TeXora store (settings survive updates).
+// Packaged builds keep the stable %APPDATA%\\Folio store (settings survive updates).
 // Development runs use an isolated store, and tests can override it explicitly.
 function ensureDir(dir) {
   try { fs.mkdirSync(dir, { recursive: true }); } catch (err) { console.error('[userData]', dir, err.message); }
   return fs.existsSync(dir);
 }
 let USER_DATA =
-  process.env.TEXORA_USER_DATA ||
-  (app.isPackaged ? app.getPath('userData') : path.join(app.getPath('appData'), 'TeXora-dev'));
+  process.env.FOLIO_USER_DATA ||
+  (app.isPackaged ? app.getPath('userData') : path.join(app.getPath('appData'), 'Folio-dev'));
 // Development runs fall back to a project-local store when the AppData folder cannot be created
 // (seen on machines where security software blocks the unpackaged electron.exe there).
-if (!ensureDir(USER_DATA) && !app.isPackaged && !process.env.TEXORA_USER_DATA) {
+if (!ensureDir(USER_DATA) && !app.isPackaged && !process.env.FOLIO_USER_DATA) {
   USER_DATA = path.join(__dirname, '..', '.tmp', 'dev-profile');
   ensureDir(USER_DATA);
   console.warn('[userData] using', USER_DATA);
@@ -179,9 +177,8 @@ function createWindow() {
     show: false,
     frame: isMac,
     ...(isMac && { titleBarStyle: 'hiddenInset' }),
-    ...(isMac && initialStyle === 'apple' && { vibrancy: 'sidebar', visualEffectState: 'followWindow' }),
-    backgroundColor: isMac && initialStyle === 'apple' ? '#00000000' : initialBg,
-    title: 'TeXora',
+    backgroundColor: initialBg,
+    title: 'Folio',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -197,7 +194,6 @@ function createWindow() {
   const query = new URLSearchParams();
   query.set('bootStyle', initialStyle);
   query.set('bootTheme', initialTheme);
-  if (isMac && initialStyle === 'apple') query.set('bootVibrancy', '1');
   watchSystemAccent();
   if (appearance.compact) query.set('bootCompact', '1');
   if (appearance.reduceMotion) query.set('bootReduceMotion', '1');
@@ -209,7 +205,7 @@ function createWindow() {
     if (capture.zoom) query.set('zoom', capture.zoom);
   }
   const qs = query.toString();
-  win.loadURL('app://texora/index.html' + (qs ? '?' + qs : ''));
+  win.loadURL('app://folio/index.html' + (qs ? '?' + qs : ''));
 
   win.webContents.on('console-message', (event, level, message, line, sourceId) => {
     if (capture.enabled) console.log('[renderer]', level, message, line ? sourceId + ':' + line : '');
@@ -421,7 +417,7 @@ function openPdfPopoutWindow(payload = {}) {
     frame: true,
     autoHideMenuBar: true,
     backgroundColor: bg,
-    title: payload.title || 'PDF 预览 — TeXora',
+    title: payload.title || 'PDF 预览 — Folio',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -441,7 +437,7 @@ function openPdfPopoutWindow(payload = {}) {
   });
   if (appearance.compact) query.set('bootCompact', '1');
   if (appearance.reduceMotion) query.set('bootReduceMotion', '1');
-  pdfPopoutWin.loadURL('app://texora/index.html?' + query.toString());
+  pdfPopoutWin.loadURL('app://folio/index.html?' + query.toString());
 
   pdfPopoutWin.once('ready-to-show', () => {
     pdfPopoutWin?.show();
@@ -557,20 +553,6 @@ handle('app:systemFonts', async () => {
   }
 });
 
-function githubRepo() {
-  const value = typeof PKG.repository === 'string' ? PKG.repository : (PKG.repository && PKG.repository.url) || '';
-  const m = String(value).match(/github\.com[\/:]([^\/]+)\/([^\/.]+)/i);
-  return m ? m[1] + '/' + m[2].replace(/\.git$/i, '') : '';
-}
-
-handle('update:check', async () => {
-  try {
-    return await checkForUpdates({ repo: githubRepo(), current: app.getVersion() });
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
-
 handle('app:info', async () => ({
   version: app.getVersion(),
   electron: process.versions.electron,
@@ -673,21 +655,20 @@ function watchSystemAccent() {
   } catch {}
 }
 
-/** Apple style on macOS: sidebar vibrancy behind a transparent page; otherwise an opaque window. */
+/**
+ * The window stays opaque in every style. Sidebar vibrancy was tried for the Apple style, but a
+ * transparent Electron window leaves trails behind scrolled lists and breaks backdrop blur.
+ */
 function applyWindowLook(target, style, theme) {
-  if (!target || target.isDestroyed()) return false;
-  const vibrant = isMac && style === 'apple';
-  try {
-    if (isMac) target.setVibrancy(vibrant ? 'sidebar' : null);
-    target.setBackgroundColor(vibrant ? '#00000000' : windowBackground(style, theme));
-  } catch { return false; }
-  return vibrant;
+  if (!target || target.isDestroyed()) return;
+  try { target.setBackgroundColor(windowBackground(style, theme)); } catch {}
 }
 
 handle('window:look', async (req) => {
   const style = uiStyleOf({ uiStyle: req?.style });
   const theme = req?.theme === 'light' ? 'light' : 'dark';
-  return { vibrancy: applyWindowLook(win, style, theme), accent: style === 'apple' ? systemAccent() : null };
+  applyWindowLook(win, style, theme);
+  return { accent: style === 'apple' ? systemAccent() : null };
 });
 
 handle('theme:native', async (shouldUseDark) => {
@@ -726,7 +707,7 @@ handle('dialog:saveFile', async (opts = {}) => {
 handle('dialog:message', async (opts = {}) => {
   const res = await dialog.showMessageBox(win, {
     type: opts.type || 'info',
-    title: opts.title || 'TeXora',
+    title: opts.title || 'Folio',
     message: opts.message || '',
     detail: opts.detail || '',
     buttons: opts.buttons || ['确定'],
@@ -949,7 +930,7 @@ handle('lookup:doi', async (rawId) => {
       return { ok: true, bibtex, source: 'arXiv' };
     }
     const res = await fetch(`https://api.crossref.org/works/${encodeURIComponent(id)}`, {
-      headers: { 'User-Agent': 'TeXora/1.0 (mailto:texora@example.com)' },
+      headers: { 'User-Agent': 'Folio/1.0 (mailto:folio@example.com)' },
       signal: AbortSignal.timeout(20000)
     });
     if (!res.ok) return { ok: false, error: `Crossref 请求失败（HTTP ${res.status}），请检查 DOI 是否正确` };

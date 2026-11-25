@@ -1,4 +1,4 @@
-/* TeXora Studio: continuous working surfaces, restrained chrome. */
+/* Folio: continuous working surfaces, restrained chrome. */
 :root { --r-xs:5px; --r-sm:6px; --r-md:8px; --r-lg:9px; --r-xl:12px; --ribbon-h:68px; }
 [data-theme="light"] { --bg:#f4f5f7; --surface-1:#fff; --surface-2:#f7f8fa; --surface-3:#eef0f4; --border:#e2e5eb; --border-soft:#edf0f4; --text:#253047; --text-2:#526077; --text-3:#6d788a; --text-4:#7f8999; --editor-bg:#fff; --editor-gutter:#fff; --preview-canvas:#eef0f3; --paper-shadow:0 3px 16px #1a264312; }
 [data-theme="dark"] { --bg:#171b22; --surface-1:#1b2029; --surface-2:#202631; --surface-3:#282f3c; --border:#323a48; --border-soft:#29313d; --text:#e1e6ee; --text-2:#b7c0d0; --text-3:#96a2b6; --text-4:#8591a6; --editor-bg:#1b2029; --editor-gutter:#1b2029; --preview-canvas:#141820; }

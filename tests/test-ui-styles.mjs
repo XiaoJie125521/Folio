@@ -13,7 +13,7 @@ assert.equal(DEFAULT_SETTINGS.appearance.uiStyle, 'claude');
 assert.ok(!('endfieldColor' in DEFAULT_SETTINGS.appearance) && !('accent' in DEFAULT_SETTINGS.appearance));
 
 const profile = (saved) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'texora-styles-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-styles-'));
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(saved));
   return new Store(dir);
 };
@@ -25,6 +25,22 @@ for (const old of ['studio', 'endfield', 'something-else']) {
   assert.ok(!('endfieldTipShown' in (store.get('ui') || {})));
 }
 assert.equal(profile({ appearance: { uiStyle: 'apple' } }).get('appearance.uiStyle'), 'apple');
+
+/* ----- the online update check is gone, and so are its saved settings */
+assert.ok(!('autoCheckUpdates' in DEFAULT_SETTINGS.general) && !('lastUpdateCheck' in DEFAULT_SETTINGS.general));
+const updated = profile({ general: { autoCheckUpdates: false, lastUpdateCheck: 123, confirmExit: false } });
+assert.ok(!('autoCheckUpdates' in updated.get('general')) && !('lastUpdateCheck' in updated.get('general')));
+assert.equal(updated.get('general.confirmExit'), false, 'other general settings are kept');
+
+/* ----- an API key encrypted under another app name is dropped instead of stopping startup */
+const carried = profile({ ai: { apiKeyEncrypted: Buffer.from('sealed elsewhere').toString('base64'), model: 'm' } });
+carried.enableEncryption({
+  isEncryptionAvailable: () => true,
+  decryptString: () => { throw new Error('Error while decrypting the ciphertext provided to safeStorage.decryptString.'); },
+  encryptString: (text) => Buffer.from('enc:' + text)
+});
+assert.equal(carried.get('ai.apiKey'), '');
+assert.equal(carried.get('ai.model'), 'm', 'the rest of the AI settings are kept');
 
 /* ----- Apple style: the OS reports 'RRGGBBAA'; the renderer wants '#rrggbb' */
 assert.equal(normalizeAccent('007affff'), '#007aff');

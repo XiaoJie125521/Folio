@@ -7,7 +7,7 @@ import { ctx } from './ctx.js';
 import { icon, escapeHtml, baseName, joinPath, timeAgo, toast, openMenu } from './util.js';
 
 const REVEAL_LABEL = /Mac/i.test(navigator.userAgent) ? '在访达中显示' : '在资源管理器中显示';
-const LAST_PARENT_KEY = 'texora.vault.lastParent';
+const LAST_PARENT_KEY = 'folio.vault.lastParent';
 const BAD_NAME = /[\\/:*?"<>|]/;
 
 const trimSlash = (p) => String(p || '').replace(/[\\/]+$/, '');

@@ -27,7 +27,7 @@ export function claudeSyntax(dark) {
 }
 
 /**
- * Claude style: the automatic code themes (texora-light / texora-dark) take the warm workspace
+ * Claude style: the automatic code themes (folio-light / folio-dark) take the warm workspace
  * palette. Other code themes keep their own colours.
  */
 export function claudeEditorColors() {

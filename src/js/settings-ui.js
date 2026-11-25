@@ -432,16 +432,12 @@ export function createSettingsUI() {
       ${group('系统文件关联')}
       <div class="setting-card">
         <div class="setting-row">
-          <div class="setting-main"><div class="setting-name">默认打开方式</div><div class="setting-desc">将 .tex / .sty / .cls / .bib / .md 关联到 TeXora（Windows 设置 → 默认应用）</div></div>
+          <div class="setting-main"><div class="setting-name">默认打开方式</div><div class="setting-desc">将 .tex / .sty / .cls / .bib / .md 关联到 Folio（Windows 设置 → 默认应用）</div></div>
           <div class="setting-control"><button class="btn btn-sm" id="openDefaultApps">${icon('external')}打开系统设置</button></div>
         </div>
         <div class="setting-row">
           <div class="setting-main"><div class="setting-name">启动时恢复上次项目</div><div class="setting-desc">关闭时打开应用会显示欢迎页；开启后自动载入最近的文件夹</div></div>
           <div class="setting-control"><button class="switch ${ctx.state.settings.general.reopenLastProject ? 'on' : ''}" data-setting="general.reopenLastProject" data-type="bool"></button></div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-main"><div class="setting-name">启动时检查软件更新</div><div class="setting-desc">每天最多检查一次 GitHub Releases</div></div>
-          <div class="setting-control"><button class="switch ${ctx.state.settings.general.autoCheckUpdates !== false ? 'on' : ''}" data-setting="general.autoCheckUpdates" data-type="bool"></button></div>
         </div>
       </div>
       ${group('危险操作')}
@@ -461,9 +457,9 @@ export function createSettingsUI() {
     const info = ctx.state.texInfo || {};
     return `
       <h2 class="settings-section-title">关于与环境</h2>
-      <p class="settings-section-desc">TeXora 是本机运行的 LaTeX 写作工作台。以下信息用于排查环境问题。</p>
+      <p class="settings-section-desc">Folio 是本机运行的 LaTeX 写作工作台。以下信息用于排查环境问题。</p>
       <div class="about-grid">
-        <div class="about-item"><span>应用版本</span><strong>${escapeHtml(ctx.state.capture?.version || '')} <span class="chip accent">Beta</span></strong></div>
+        <div class="about-item"><span>应用版本</span><strong>${escapeHtml(ctx.state.capture?.version || '')}</strong></div>
         <div class="about-item"><span>TeX 发行版</span><strong>${escapeHtml(info.distro || '未检测到')}</strong></div>
         <div class="about-item"><span>TeX 版本</span><strong>${escapeHtml(info.version || '—')}</strong></div>
         <div class="about-item"><span>可执行目录</span><strong class="mono">${escapeHtml(info.binDir || '—')}</strong></div>
@@ -478,11 +474,7 @@ export function createSettingsUI() {
           <div class="setting-control"><button class="btn btn-sm" id="aboutCheck">${icon('shield')}运行检查</button></div>
         </div>
         <div class="setting-row">
-          <div class="setting-main"><div class="setting-name">软件更新</div><div class="setting-desc">检查 GitHub Releases 中的最新版本</div></div>
-          <div class="setting-control"><button class="btn btn-sm" id="aboutUpdate">${icon('download')}检查更新</button></div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-main"><div class="setting-name">关于 TeXora</div><div class="setting-desc">版本、组件与隐私说明</div></div>
+          <div class="setting-main"><div class="setting-name">关于 Folio</div><div class="setting-desc">版本、组件与隐私说明</div></div>
           <div class="setting-control"><button class="btn btn-sm" id="aboutOpen">${icon('info')}查看</button></div>
         </div>
       </div>`;
@@ -607,8 +599,8 @@ export function createSettingsUI() {
           verify: locate('codex'),
           login: 'codex login',
           tips: win
-            ? '若已通过 npm / nvm / pnpm / Volta 安装仍未检测到，请确认 Node.js 与全局 bin 目录已加入系统 PATH，或重启 TeXora 后点击「检测环境」。'
-            : '若已通过 Homebrew / nvm / fnm / pnpm / Volta 安装仍未检测到，请在终端确认 which codex 输出路径，安装完成后点击「检测环境」或重启 TeXora。'
+            ? '若已通过 npm / nvm / pnpm / Volta 安装仍未检测到，请确认 Node.js 与全局 bin 目录已加入系统 PATH，或重启 Folio 后点击「检测环境」。'
+            : '若已通过 Homebrew / nvm / fnm / pnpm / Volta 安装仍未检测到，请在终端确认 which codex 输出路径，安装完成后点击「检测环境」或重启 Folio。'
         };
       }
       if (id === 'claude') {
@@ -628,7 +620,7 @@ export function createSettingsUI() {
         verify: locate('agy'),
         login: 'agy',
         docsUrl: 'https://antigravity.google/docs/cli/getting-started',
-        tips: '安装后请在终端运行一次 agy 完成 Google 账号登录，再回到 TeXora 点击「检测环境」。'
+        tips: '安装后请在终端运行一次 agy 完成 Google 账号登录，再回到 Folio 点击「检测环境」。'
       };
     };
     const runAgentEnvironmentCheck = async (forceModels) => {
@@ -766,7 +758,6 @@ export function createSettingsUI() {
       toast({ type: 'success', title: '已恢复全部默认设置' });
     });
     body.querySelector('#aboutCheck')?.addEventListener('click', () => ctx.app.checkTexEnvironment());
-    body.querySelector('#aboutUpdate')?.addEventListener('click', () => ctx.app.checkUpdates(true));
     body.querySelector('#aboutOpen')?.addEventListener('click', () => ctx.dialogs.openAbout());
     body.querySelector('#pkgInstall')?.addEventListener('click', async () => {
       const name = body.querySelector('#pkgSearch').value.trim();
@@ -985,7 +976,7 @@ export function createSettingsUI() {
         <div class="modal-head">
           <div>
             <div class="modal-title">${icon('sliders')} 设置</div>
-            <div class="modal-sub">TeXora · 本地优先的 LaTeX 写作工作台</div>
+            <div class="modal-sub">Folio · 本地优先的 LaTeX 写作工作台</div>
           </div>
           <button class="icon-btn modal-close" title="关闭">${icon('close')}</button>
         </div>

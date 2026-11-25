@@ -2,7 +2,7 @@
  * Pure helpers for the PDF reader's highlights: geometry, selected-text cleanup and
  * the Markdown written into literature notes. No DOM or app state here, so it is unit-tested.
  *
- * Highlight shape (stored in .texora/annotations/<fingerprint>.json):
+ * Highlight shape (stored in .folio/annotations/<fingerprint>.json):
  *   { id, page, rects: [[x, y, w, h], …] (fractions of the page box), text, color, note, createdAt, excerpted }
  */
 

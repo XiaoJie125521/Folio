@@ -54,7 +54,7 @@ test('parseClaudeModelList resolves default model and extracts entries', () => {
 });
 
 test('listClaudeModels discovers live models via initialize control_request', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texora-claude-models-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-claude-models-'));
   const pkgDir = path.join(root, 'node_modules', '@anthropic-ai', 'claude-code');
   fs.mkdirSync(pkgDir, { recursive: true });
   const bin = path.join(pkgDir, 'bin.cjs');
@@ -102,7 +102,7 @@ test('collectSearchDirs includes macOS Homebrew/desktop paths and Windows packag
 });
 
 test('AgentSession discovers claude/agy models and falls back gracefully on legacy claude', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texora-agent-session-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-agent-session-'));
   const binDir = path.join(root, 'bin');
   const dataDir = path.join(root, 'data');
   fs.mkdirSync(binDir, { recursive: true });

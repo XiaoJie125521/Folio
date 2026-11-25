@@ -8,8 +8,8 @@ app.whenReady().then(async()=>{
  const reloaded=new Store(dir);reloaded.enableEncryption(safeStorage);assert.equal(reloaded.get('ai.apiKey'),'dpapi-smoke-only');
  assert.ok(!fs.readFileSync(s.file,'utf8').includes('dpapi-smoke-only'));reloaded.set('ai.apiKey','');
  const w=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.resolve('electron/preload.js')}});
- await w.loadURL('data:text/html,<title>TeXora security smoke</title>');
- const result=await w.webContents.executeJavaScript('({bridge:typeof window.texora, node:typeof require})');
+ await w.loadURL('data:text/html,<title>Folio security smoke</title>');
+ const result=await w.webContents.executeJavaScript('({bridge:typeof window.folio, node:typeof require})');
  assert.equal(result.node,'undefined');assert.equal(result.bridge,'object');
  // Main-process effective preferences verify Chromium sandbox is actually enabled.
  assert.equal(w.webContents.getLastWebPreferences().sandbox,true);

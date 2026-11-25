@@ -1,11 +1,11 @@
 /* ============================================================================
-   TeXora · Apple style
+   Folio · Apple style
 
    A macOS-native feel: the interface steps back and the document leads.
-   1. Chrome is material, content is opaque. On macOS the title bar, activity
-      bar, sidebar and status bar are transparent over the window's sidebar
-      vibrancy (html[data-vibrancy]); elsewhere they fall back to the window
-      grey. The editor and preview stay solid white (dark: #1e1e1e).
+   1. Chrome is window grey, content is opaque. The title bar, activity bar,
+      sidebar and status bar share the window grey; the editor and preview
+      stay solid white (dark: #1e1e1e). The window is not see-through: a
+      transparent Electron window smears scrolled lists.
    2. One accent: the system accent colour from System Settings (fallback
       systemBlue). Selection in a focused list is a filled accent row with
       white text; when the list loses focus it turns grey, as in Finder.
@@ -30,7 +30,6 @@ html[data-style="apple"] {
   --apple-ring: color-mix(in srgb, var(--accent) 45%, transparent);
   --chrome: var(--bg);
 }
-html[data-style="apple"][data-vibrancy] { --chrome: transparent; }
 
 html[data-style="apple"][data-theme="light"] {
   --bg: #ececec; --bg-blur: rgba(236, 236, 236, 0.85);
@@ -94,8 +93,6 @@ html[data-style="apple"][data-theme="dark"] {
 }
 
 /* ------------------------------------------- the frame: material + content */
-html[data-style="apple"][data-vibrancy],
-html[data-style="apple"][data-vibrancy] body { background: transparent; }
 html[data-style="apple"] .app { background: var(--chrome); }
 html[data-style="apple"] .titlebar { background: var(--chrome); border-bottom: 1px solid var(--border-soft); }
 html[data-style="apple"] .ribbon { background: var(--chrome); border-bottom: 1px solid var(--border-soft); }
@@ -106,7 +103,6 @@ html[data-style="apple"] .sidebar-head { border-bottom: 0; }
 html[data-style="apple"] .sidebar-title { color: var(--text-3); font-weight: 600; letter-spacing: 0; }
 /* the sidebar's sticky filter and footer sit on the same material; the list scrolls under a blur */
 html[data-style="apple"] :is(.nav-filter, .vault-bar) { background: var(--chrome); }
-html[data-style="apple"][data-vibrancy] :is(.nav-filter, .vault-bar) { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
 html[data-style="apple"] .splitter { background: var(--border); }
 html[data-style="apple"] .editor-area { background: var(--editor-bg); }
 html[data-style="apple"] .tabstrip { background: var(--surface-2); border-bottom: 1px solid var(--border-soft); }
@@ -118,7 +114,6 @@ html[data-style="apple"] .statusbar { background: var(--chrome); border-top: 1px
 html[data-style="apple"] .sb-item { border-radius: var(--r-sm); }
 
 /* title bar */
-html[data-style="apple"] .brand-beta { color: var(--text-3); background: transparent; border-color: var(--border-strong); border-radius: var(--r-xs); }
 html[data-style="apple"] .project-pill { border-radius: var(--r-md); }
 html[data-style="apple"] .cmdk { background: var(--apple-field); border: 1px solid transparent; border-radius: 10px; box-shadow: none; color: var(--text-3); }
 html[data-style="apple"] .cmdk:hover { background: var(--active); border-color: transparent; box-shadow: none; }

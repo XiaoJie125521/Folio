@@ -25,7 +25,7 @@ class OverleafSession {
   constructor(parent,storagePath){this.parent=parent;this.storagePath=storagePath;this.loginWindow=null;this.worker=null;this.active=false;}
   get session(){return session.fromPath(this.storagePath);}
   window(show){
-    const win=new BrowserWindow({parent:this.parent(),width:1100,height:800,show,title:'Overleaf — TeXora',autoHideMenuBar:true,webPreferences:{session:this.session,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+    const win=new BrowserWindow({parent:this.parent(),width:1100,height:800,show,title:'Overleaf — Folio',autoHideMenuBar:true,webPreferences:{session:this.session,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
     win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))void win.loadURL(url).catch(()=>{});return {action:'deny'};});
     win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith('https://'))e.preventDefault();});
     return win;

@@ -9,9 +9,9 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
     }
     throw new Error('Timed out: ' + expression);
   }
-  await until('!!window.__texora?.editor?.editor');
+  await until('!!window.__folio?.editor?.editor');
   await evalJs(`(() => {
-    const c = window.__texora, e = c.editor;
+    const c = window.__folio, e = c.editor;
     c.state.settings.files.autoSave = false;
     c.state.settings.build.livePreview = false;
     e.model = e.createModel('C:/completion-regression.tex', '');
@@ -21,7 +21,7 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
   })()`);
   async function input(text) {
     await evalJs(`(() => {
-      const e = window.__texora.editor;
+      const e = window.__folio.editor;
       clearTimeout(e._autoCloseTimer);
       e.editor.trigger('test', 'hideSuggestWidget', {});
       e.model.setValue('');
@@ -30,14 +30,14 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
       return true;
     })()`);
     await send('Input.insertText', { text });
-    await evalJs("window.__texora.editor.editor.trigger('test', 'editor.action.triggerSuggest', {})");
+    await evalJs("window.__folio.editor.editor.trigger('test', 'editor.action.triggerSuggest', {})");
     await until('!!document.querySelector(".suggest-widget.visible .monaco-list-row")');
   }
   for (const prefix of ['\\b', '\\be', '\\beg', '\\begi', '\\begin']) {
     await input(prefix);
     await press('Enter', 'Enter', 13);
-    assert.equal(await evalJs('window.__texora.editor.model.getValue()'), '\\begin{}', prefix + ' + Enter leaves the environment empty');
-    assert.equal(await evalJs('window.__texora.editor.editor.getPosition().column'), 8, 'caret is inside the braces');
+    assert.equal(await evalJs('window.__folio.editor.model.getValue()'), '\\begin{}', prefix + ' + Enter leaves the environment empty');
+    assert.equal(await evalJs('window.__folio.editor.editor.getPosition().column'), 8, 'caret is inside the braces');
     await until('!!document.querySelector(".suggest-widget.visible .monaco-list-row")');
     assert.ok(await evalJs('document.querySelector(".suggest-widget.visible").textContent.includes("align")'), 'environment suggestions reopen');
   }
@@ -45,7 +45,7 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
     await input(text);
     // The last item must be fully visible after keyboard navigation, including
     // when filtering leaves just one row. These bounds catch leaked tree padding.
-    if (!text.endsWith('tikzp')) await evalJs("window.__texora.editor.editor.trigger('test', 'selectLastSuggestion', {})");
+    if (!text.endsWith('tikzp')) await evalJs("window.__folio.editor.editor.trigger('test', 'selectLastSuggestion', {})");
     await sleep(200);
     await shot('.capture/completion-list.png');
     const bounds = await evalJs(`(() => {

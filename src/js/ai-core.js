@@ -199,7 +199,7 @@ export function createAI() {
         text = '\n' + text + '\n';
       }
       editor.pushUndoStop();
-      editor.executeEdits('texora-ai', [{ range: editRange, text, forceMoveMarkers: true }]);
+      editor.executeEdits('folio-ai', [{ range: editRange, text, forceMoveMarkers: true }]);
       editor.pushUndoStop();
       record.applied = true;
       record.appliedMode = mode;

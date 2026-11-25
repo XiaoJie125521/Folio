@@ -163,7 +163,7 @@ export async function copyText(text) {
     return true;
   } catch {
     try {
-      await window.texora.clipboard.writeText(text);
+      await window.folio.clipboard.writeText(text);
       return true;
     } catch {
       return false;

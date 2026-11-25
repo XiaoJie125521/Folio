@@ -307,7 +307,7 @@ class AiService {
     const cfg = this.resolve(payload);
     const res = await this.chat({
       ...payload,
-      messages: [{ role: 'user', content: '请只回复：TeXora OK' }],
+      messages: [{ role: 'user', content: '请只回复：Folio OK' }],
       maxTokens: 24,
       system: '你是一个连接测试助手，只回复用户要求的内容。'
     });

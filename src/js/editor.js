@@ -1042,20 +1042,20 @@ export class EditorController {
     this.editor.onMouseDown((e) => this.onMouseDown(e));
 
     monaco.editor.addKeybindingRules?.([
-      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, command: 'texora.bold' },
-      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI, command: 'texora.italic' },
-      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyU, command: 'texora.underline' },
-      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE, command: 'texora.emph' }
+      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, command: 'folio.bold' },
+      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI, command: 'folio.italic' },
+      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyU, command: 'folio.underline' },
+      { keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE, command: 'folio.emph' }
     ]);
 
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF, () => ctx.app.openFind(false));
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyH, () => ctx.app.openFind(true));
-    this.editor.addAction({ id: 'texora.bold', label: '加粗', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB], run: () => this.wrapSelection('bold') });
-    this.editor.addAction({ id: 'texora.italic', label: '斜体', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI], run: () => this.wrapSelection('italic') });
-    this.editor.addAction({ id: 'texora.underline', label: '下划线', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyU], run: () => this.wrapSelection('underline') });
-    this.editor.addAction({ id: 'texora.emph', label: '强调', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE], run: () => this.wrapSelection('emph') });
+    this.editor.addAction({ id: 'folio.bold', label: '加粗', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB], run: () => this.wrapSelection('bold') });
+    this.editor.addAction({ id: 'folio.italic', label: '斜体', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI], run: () => this.wrapSelection('italic') });
+    this.editor.addAction({ id: 'folio.underline', label: '下划线', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyU], run: () => this.wrapSelection('underline') });
+    this.editor.addAction({ id: 'folio.emph', label: '强调', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE], run: () => this.wrapSelection('emph') });
     this.editor.addAction({
-      id: 'texora.insertEndEnv',
+      id: 'folio.insertEndEnv',
       label: '补全环境结束标记',
       run: (_ed, env) => this.insertEndEnv(env)
     });
@@ -1169,8 +1169,8 @@ export class EditorController {
 
   themeName() {
     const preset = ctx.state.settings?.appearance?.codeTheme || 'auto';
-    if (preset === 'auto') return ctx.state.theme === 'light' ? 'texora-light' : 'texora-dark';
-    return 'texora-' + preset;
+    if (preset === 'auto') return ctx.state.theme === 'light' ? 'folio-light' : 'folio-dark';
+    return 'folio-' + preset;
   }
 
   applyTheme() {
@@ -1320,7 +1320,7 @@ export class EditorController {
     this._insertingEndEnv = true;
     try {
       const col = inner.length + item.length + 1;
-      this.editor.executeEdits('texora-autoenv', [
+      this.editor.executeEdits('folio-autoenv', [
         { range: new monaco.Range(pos.lineNumber, line.length + 1, pos.lineNumber, line.length + 1), text }
       ], [new monaco.Selection(pos.lineNumber + 1, col, pos.lineNumber + 1, col)]);
     } finally { this._insertingEndEnv = false; }
@@ -1333,14 +1333,14 @@ export class EditorController {
   insertBeginBraces() {
     if (!this.model) return;
     const pos = this.editor.getPosition();
-    this.editor.executeEdits('texora-begin', [
+    this.editor.executeEdits('folio-begin', [
       { range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: '{}' }
     ]);
     this.editor.setPosition({ lineNumber: pos.lineNumber, column: pos.column + 1 });
     this.editor.focus();
-    setTimeout(() => this.editor.trigger('texora', 'editor.action.triggerSuggest', {}), 40);
+    setTimeout(() => this.editor.trigger('folio', 'editor.action.triggerSuggest', {}), 40);
     setTimeout(() => {
-      if (!document.querySelector('.suggest-widget.visible')) this.editor.trigger('texora', 'editor.action.triggerSuggest', {});
+      if (!document.querySelector('.suggest-widget.visible')) this.editor.trigger('folio', 'editor.action.triggerSuggest', {});
     }, 220);
   }
 
@@ -1353,16 +1353,16 @@ export class EditorController {
     if (!env) {
       const text = nextIsBrace ? '' : '{}';
       if (text) {
-        this.editor.executeEdits('texora-end', [
+        this.editor.executeEdits('folio-end', [
           { range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text }
         ]);
       }
       this.editor.setPosition({ lineNumber: pos.lineNumber, column: pos.column + 1 });
-      setTimeout(() => this.editor.trigger('texora', 'editor.action.triggerSuggest', {}), 40);
+      setTimeout(() => this.editor.trigger('folio', 'editor.action.triggerSuggest', {}), 40);
       return;
     }
     const text = '{' + env;
-    this.editor.executeEdits('texora-end', [
+    this.editor.executeEdits('folio-end', [
       { range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: text + (nextIsBrace ? '' : '}') }
     ]);
     this.editor.setPosition({ lineNumber: pos.lineNumber, column: pos.column + text.length + 1 });
@@ -1374,7 +1374,7 @@ export class EditorController {
     const line = this.model.getLineContent(pos.lineNumber);
     const indent = (line.match(/^\s*/) || [''])[0];
     const inner = indent + '  ';
-    this.editor.executeEdits('texora-env', [
+    this.editor.executeEdits('folio-env', [
       { range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: `\n${inner}\n${indent}\\end{${env}}` }
     ]);
     this.editor.setPosition({ lineNumber: pos.lineNumber + 1, column: inner.length + 1 });
@@ -1384,7 +1384,7 @@ export class EditorController {
     const pos=this.editor?.getPosition(),selection=this.editor?.getSelection();
     const ghost=this.model && pos && selection?.isEmpty() && this.editor.getSelections().length===1 && ctx.state.settings.editor.autoCloseBrackets!==false ? inlineDollarGhost(this.model.getValue(),this.model.getOffsetAt(pos)) : null;
     this.dollarGhost=ghost;
-    this.dollarGhostDecoration?.set(ghost?[{range:new monaco.Range(pos.lineNumber,pos.column,pos.lineNumber,pos.column),options:{showIfCollapsed:true,after:{content:'$',inlineClassName:'texora-dollar-ghost',cursorStops:monaco.editor.InjectedTextCursorStops.None}}}]:[]);
+    this.dollarGhostDecoration?.set(ghost?[{range:new monaco.Range(pos.lineNumber,pos.column,pos.lineNumber,pos.column),options:{showIfCollapsed:true,after:{content:'$',inlineClassName:'folio-dollar-ghost',cursorStops:monaco.editor.InjectedTextCursorStops.None}}}]:[]);
   }
 
   acceptDollarGhost() {
@@ -1392,7 +1392,7 @@ export class EditorController {
     const pos=this.editor.getPosition(),offset=this.model.getOffsetAt(pos);
     if(offset!==this.dollarGhost.offset)return false;
     this.dollarGhost=null;this.dollarGhostDecoration.clear();
-    this.editor.executeEdits('texora-dollar',[{range:new monaco.Range(pos.lineNumber,pos.column,pos.lineNumber,pos.column),text:'$'}]);
+    this.editor.executeEdits('folio-dollar',[{range:new monaco.Range(pos.lineNumber,pos.column,pos.lineNumber,pos.column),text:'$'}]);
     this.editor.setPosition({lineNumber:pos.lineNumber,column:pos.column+1});
     return true;
   }
@@ -1413,7 +1413,7 @@ export class EditorController {
       const pair=ed.autoCloseBrackets!==false && displayMathEnter(model.getValue(),model.getOffsetAt(pos),ed.indentSize===4?4:2);
         if(pair && !e.ctrlKey && !e.metaKey && this.editor.getSelection()?.isEmpty() && this.editor.getSelections().length===1) {
         e.preventDefault();e.stopPropagation();const end=model.getPositionAt(pair.end);
-        this.editor.executeEdits('texora-display-pair',[{range:new monaco.Range(pos.lineNumber,pos.column,end.lineNumber,end.column),text:pair.text}]);
+        this.editor.executeEdits('folio-display-pair',[{range:new monaco.Range(pos.lineNumber,pos.column,end.lineNumber,end.column),text:pair.text}]);
           this.editor.setPosition({lineNumber:pos.lineNumber+1,column:pair.cursorDelta});return;
       }
       if (/^\\(?:cref|Cref|ref|eqref|autoref|pageref|nameref|cite[a-zA-Z]*|parencite|textcite|autocite|footcite)\s*$/.test(beforeCursor)) {
@@ -1440,7 +1440,7 @@ export class EditorController {
       // belong to the suggestion widget.
       if (!e.ctrlKey && !e.metaKey && ed.autoCloseEnd !== false && this.editor.getSelection()?.isEmpty() && this.editor.getSelections().length === 1 && opening && (!suggestion || suggestedName === opening.env)) {
         e.preventDefault();e.stopPropagation();
-        this.editor.trigger('texora', 'hideSuggestWidget', {});
+        this.editor.trigger('folio', 'hideSuggestWidget', {});
         this.autoInsertEndEnv({ explicit: true });
         return;
       }
@@ -1457,18 +1457,18 @@ export class EditorController {
             e.preventDefault();
             const listEnv = [...envStack].reverse().find((x) => ['enumerate', 'itemize', 'description'].includes(x)) || 'itemize';
             const endLine = this.findEnvEndLine(listEnv, pos.lineNumber);
-            this.editor.executeEdits('texora-list-exit', [
+            this.editor.executeEdits('folio-list-exit', [
               { range: new monaco.Range(pos.lineNumber, 1, pos.lineNumber, line.length + 1), text: '' }
             ]);
             if (endLine) {
               this.editor.setPosition({ lineNumber: endLine, column: model.getLineContent(endLine).length + 1 });
             }
-            this.editor.trigger('texora', 'type', { text: '\n' });
+            this.editor.trigger('folio', 'type', { text: '\n' });
             return;
           }
           e.preventDefault();
           const insert = `\n${indent}\\item `;
-          this.editor.executeEdits('texora-item', [
+          this.editor.executeEdits('folio-item', [
             { range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column), text: insert }
           ]);
           this.editor.setPosition({ lineNumber: pos.lineNumber + 1, column: indent.length + '\\item '.length + 1 });
@@ -1484,7 +1484,7 @@ export class EditorController {
         const envMatch = trimmedLine.match(/\\begin\{([^}]+)\}/);
         const env = envMatch ? envMatch[1] : '';
         const insertion = env === 'itemize' || env === 'enumerate' ? `\n${inner}\\item ` : `\n${inner}`;
-        this.editor.executeEdits('texora-indent', [
+        this.editor.executeEdits('folio-indent', [
           { range: new monaco.Range(pos.lineNumber, line.length + 1, pos.lineNumber, line.length + 1), text: insertion }
         ]);
         this.editor.setPosition({ lineNumber: pos.lineNumber + 1, column: inner.length + (env === 'itemize' || env === 'enumerate' ? 7 : 1) });
@@ -1602,7 +1602,7 @@ export class EditorController {
   updateEnvDiagnostics(parsed, text) {
     if (!this.model || !this.editor) return;
     if (ctx.state.settings?.editor?.envErrorHint === false) {
-      monaco.editor.setModelMarkers(this.model, 'texora-env', []);
+      monaco.editor.setModelMarkers(this.model, 'folio-env', []);
       return;
     }
     const lines = splitLines(text);
@@ -1626,7 +1626,7 @@ export class EditorController {
           endLineNumber: env.line,
           endColumn: (lines[env.line - 1].length || 1) + 1,
           message: `环境 \begin{${env.env}} 缺少匹配的 \\end{${env.env}}`,
-          source: 'TeXora'
+          source: 'Folio'
         });
       }
       if (!known.has(env.env) && !defined.has(env.env) && !env.env.includes('*') && env.env.length > 2) {
@@ -1637,11 +1637,11 @@ export class EditorController {
           endLineNumber: env.line,
           endColumn: (lines[env.line - 1].length || 1) + 1,
           message: `未知环境名 “${env.env}”，请检查拼写或在导言区定义`,
-          source: 'TeXora'
+          source: 'Folio'
         });
       }
     }
-    monaco.editor.setModelMarkers(this.model, 'texora-env', markers.slice(0, 60));
+    monaco.editor.setModelMarkers(this.model, 'folio-env', markers.slice(0, 60));
   }
 
   updateBlocks(force = false) {
@@ -1849,7 +1849,7 @@ export class EditorController {
     const host = document.querySelector('#editorHost');
     if (!this.hoverEl) {
       this.hoverEl = document.createElement('div');
-      this.hoverEl.className = 'texora-hover';
+      this.hoverEl.className = 'folio-hover';
       host.appendChild(this.hoverEl);
     }
     this.hoverState = { line: pos.lineNumber, col: pos.column };
@@ -1951,7 +1951,7 @@ export class EditorController {
     items.push({ label: '自定义 AI 指令…', icon: 'sparkles', onClick: () => ctx.cmd('ai.customSelection') });
     items.push({ separator: true });
     items.push({ label: '查找选中内容', icon: 'search', key: 'Ctrl+F', onClick: () => ctx.app.openFind(false) });
-    items.push({ label: '全选', key: 'Ctrl+A', onClick: () => this.editor.trigger('texora', 'editor.action.selectAll') });
+    items.push({ label: '全选', key: 'Ctrl+A', onClick: () => this.editor.trigger('folio', 'editor.action.selectAll') });
     openMenu(anchor, items, { minWidth: 190, align: 'left' });
   }
 
@@ -2056,7 +2056,7 @@ export class EditorController {
     const changed = this.liveMath?.key !== key;
     if (!this.hoverEl) {
       this.hoverEl = document.createElement('div');
-      this.hoverEl.className = 'texora-hover';
+      this.hoverEl.className = 'folio-hover';
       document.querySelector('#editorHost').appendChild(this.hoverEl);
     }
     if (changed) {
@@ -2150,7 +2150,7 @@ export class EditorController {
         message: p.message + (p.detail ? `\n${p.detail}` : ''),
         source: p.source || 'LaTeX'
       }));
-    monaco.editor.setModelMarkers(this.model, 'texora', markers);
+    monaco.editor.setModelMarkers(this.model, 'folio', markers);
   }
 
   revealLine(line, column = 1, flash = false) {
@@ -2205,7 +2205,7 @@ export class EditorController {
     const edit=toggleFormat(this.model.getValue(),start,end,cmdName);
     const a=this.model.getPositionAt(edit.start),b=this.model.getPositionAt(edit.end);
     this.editor.pushUndoStop();
-    this.editor.executeEdits('texora-format', [{ range: new monaco.Range(a.lineNumber,a.column,b.lineNumber,b.column), text: edit.text }]);
+    this.editor.executeEdits('folio-format', [{ range: new monaco.Range(a.lineNumber,a.column,b.lineNumber,b.column), text: edit.text }]);
     const x=this.model.getPositionAt(edit.selectionStart),y=this.model.getPositionAt(edit.selectionEnd);
     this.editor.setSelection(new monaco.Selection(x.lineNumber,x.column,y.lineNumber,y.column));
     this.editor.pushUndoStop();
@@ -2228,7 +2228,7 @@ export class EditorController {
   insertText(text, { selectOffset } = {}) {
     if (!this.editor) return;
     const sel = this.editor.getSelection();
-    this.editor.executeEdits('texora-insert', [{ range: sel, text, forceMoveMarkers: true }]);
+    this.editor.executeEdits('folio-insert', [{ range: sel, text, forceMoveMarkers: true }]);
     if (selectOffset) {
       const pos = this.editor.getPosition();
       const model = this.model;

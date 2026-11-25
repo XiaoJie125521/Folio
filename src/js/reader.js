@@ -16,9 +16,9 @@ import {
 } from './reader-annotations.js';
 import { buildPageIndex, findInPage, normalizeQuery, flattenOutline, destTopFraction, currentOutlineIndex } from './reader-search.js';
 
-const POS_KEY = 'texora.reader.pos:';
-const DRAWER_KEY = 'texora.reader.drawer';
-const COLOR_KEY = 'texora.reader.color';
+const POS_KEY = 'folio.reader.pos:';
+const DRAWER_KEY = 'folio.reader.drawer';
+const COLOR_KEY = 'folio.reader.color';
 
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-const root = fs.mkdtempSync(path.join(os.tmpdir(),'texora-agent-test-'));
+const root = fs.mkdtempSync(path.join(os.tmpdir(),'folio-agent-test-'));
 const windows = process.platform === 'win32';
 // A provider fixture implements the same login, JSON event and resume contracts.
 for (const [id,pkg] of [['codex','@openai/codex'],['claude','@anthropic-ai/claude-code']]) {
@@ -20,7 +20,7 @@ const project = path.join(root,'project');
 fs.mkdirSync(project);
 fs.writeFileSync(path.join(project,'main.tex'),'\\documentclass{article}\n\\begin{document}Test\\end{document}');
 const env = {...process.env, PATH: root + path.delimiter + process.env.PATH,
-  TEXORA_APP: path.resolve(process.argv[2]), TEXORA_USER_DATA:path.join(root,'profile')};
+  FOLIO_APP: path.resolve(process.argv[2]), FOLIO_USER_DATA:path.join(root,'profile')};
 const result = spawnSync(process.execPath, ['scripts/cdp.mjs','--script','tests/ui-210.mjs','--wait','650','--','--project='+project],
   {env,stdio:'inherit',timeout:90000});
 if (result.error) console.error(result.error);

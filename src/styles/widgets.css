@@ -1,5 +1,5 @@
 /* ============================================================================
-   TeXora — component internals: dialogs, wizards, panels, block rail
+   Folio — component internals: dialogs, wizards, panels, block rail
    ========================================================================== */
 
 .ico.spin, .spin .ico { animation: spin 0.9s linear infinite; }
@@ -311,22 +311,22 @@
 [data-theme="dark"] .math-zone { background: var(--accent-softer); }
 
 /* custom hover overlay */
-.texora-hover {
+.folio-hover {
   position: absolute; z-index: 35; display: none; max-width: 580px; max-height: 320px; overflow: auto;
   background: var(--surface-1); border: 1px solid var(--border-strong); border-radius: 12px;
   box-shadow: var(--shadow-lg);
   animation: hover-in 120ms ease-out;
 }
 @keyframes hover-in { from { opacity: 0; transform: translateY(3px); } }
-.texora-hover .hover-card { padding: 10px 12px; max-width: none; }
-.texora-hover .hover-card .hc-title { margin-bottom: 7px; }
-.texora-hover .hover-card img.hc-image { max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid var(--border); display: block; }
-.texora-hover .hover-card .hc-math img { max-height: 200px; max-width: 100%; }
-[data-theme="dark"] .texora-hover .hover-card .hc-math img { filter: invert(0.94) hue-rotate(180deg); mix-blend-mode: screen; }
-.texora-hover .hover-card .hc-snippet { margin: 6px 0 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); white-space: pre-wrap; max-height: 110px; overflow: hidden; }
-.texora-hover .hover-card .hc-text { font-size: 12px; line-height: 1.6; }
-.texora-hover .hover-card .hc-meta { white-space: pre-wrap; word-break: break-all; max-height: 64px; overflow: hidden; line-height: 1.5; }
-.texora-hover .hover-card code { font-family: var(--font-mono); background: var(--surface-3); padding: 0 4px; border-radius: 4px; }
+.folio-hover .hover-card { padding: 10px 12px; max-width: none; }
+.folio-hover .hover-card .hc-title { margin-bottom: 7px; }
+.folio-hover .hover-card img.hc-image { max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid var(--border); display: block; }
+.folio-hover .hover-card .hc-math img { max-height: 200px; max-width: 100%; }
+[data-theme="dark"] .folio-hover .hover-card .hc-math img { filter: invert(0.94) hue-rotate(180deg); mix-blend-mode: screen; }
+.folio-hover .hover-card .hc-snippet { margin: 6px 0 0; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); white-space: pre-wrap; max-height: 110px; overflow: hidden; }
+.folio-hover .hover-card .hc-text { font-size: 12px; line-height: 1.6; }
+.folio-hover .hover-card .hc-meta { white-space: pre-wrap; word-break: break-all; max-height: 64px; overflow: hidden; line-height: 1.5; }
+.folio-hover .hover-card code { font-family: var(--font-mono); background: var(--surface-3); padding: 0 4px; border-radius: 4px; }
 
 .tree-tag.sub { background: var(--surface-3); color: var(--text-3); font-weight: 600; }
 .pdf-link { position: absolute; z-index: 3; border-radius: 3px; cursor: pointer; background: transparent; }
@@ -376,17 +376,17 @@
 .monaco-editor .monaco-menu, .monaco-editor .context-view.monaco-menu-container { display:none !important; }
 
 .about-mark img { width: 52px; height: 52px; object-fit: contain; }
-.texora-hover.live-math { animation: none; min-width: 200px; max-width: min(580px, calc(100% - 20px)); }
+.folio-hover.live-math { animation: none; min-width: 200px; max-width: min(580px, calc(100% - 20px)); }
 .live-math .hc-title { display: flex; align-items: center; gap: 5px; }
 .live-math-close { margin-left: auto; border: 0; background: transparent; color: var(--text-3); cursor: pointer; font-size: 18px; }
 .live-math-body { overflow: auto; padding: 4px; }
 .live-math-body .katex-display { margin: 0.4em 0; }
 .live-math-status { margin-top: 6px; color: var(--text-3); font-size: 11px; }
 /* Keep a floating formula from intercepting pointer moves to formulas beneath it. */
-.texora-hover.live-math { pointer-events: none; }
-.texora-hover.live-math .live-math-close { pointer-events: auto; }
+.folio-hover.live-math { pointer-events: none; }
+.folio-hover.live-math .live-math-close { pointer-events: auto; }
 
-.texora-dollar-ghost { color: #9298a5 !important; opacity: .65; font-style: normal; }
+.folio-dollar-ghost { color: #9298a5 !important; opacity: .65; font-style: normal; }
 .overleaf-actions { display:flex;gap:8px;margin:14px 0; }
 .overleaf-binding { display:flex;justify-content:space-between;align-items:center;margin:14px 0;gap:12px; }
 .overleaf-projects { max-height:42vh;overflow:auto;margin-top:12px; }

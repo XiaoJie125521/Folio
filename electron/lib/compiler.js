@@ -223,7 +223,7 @@ class Compiler {
         await fsp.mkdir(dir, { recursive: true });
         // Inline previews run concurrently. A shared probe name caused another
         // task's unlink to masquerade as a permissions failure and switch caches.
-        const test = path.join(dir, '.texora-write-test-' + process.pid + '-' + crypto.randomBytes(6).toString('hex'));
+        const test = path.join(dir, '.folio-write-test-' + process.pid + '-' + crypto.randomBytes(6).toString('hex'));
         await fsp.writeFile(test, 'ok');
         await fsp.unlink(test);
         return true;
@@ -308,7 +308,7 @@ class Compiler {
     const token = { cancelled: false };
     this._buildToken = token;
     const checkCancelled = () => {
-      if (token.cancelled || this.root !== projectRoot || this.project.revision !== revision) throw Object.assign(new Error('编译已停止'), { code: 'TEXORA_CANCELLED' });
+      if (token.cancelled || this.root !== projectRoot || this.project.revision !== revision) throw Object.assign(new Error('编译已停止'), { code: 'FOLIO_CANCELLED' });
     };
     this._preCache = null;
     this._snippetTier = null;
@@ -331,7 +331,7 @@ class Compiler {
     this.startedAt = started;
 
     send('build:status', { state: 'running', engine, rootFile, jobname, pass: 0 });
-    send('build:log', { chunk: `\n€ TeXora 编译开始 · ${engine} · ${path.basename(rootFile)}\n`, reset: true });
+    send('build:log', { chunk: `\n€ Folio 编译开始 · ${engine} · ${path.basename(rootFile)}\n`, reset: true });
 
     const env = codeEnvironment(this.store, this.tex.env || {});
     if (this.store.get('build.autoInstallMissing', 'ask') === 'auto') env.MIKTEX_AUTOINSTALL = '1';
@@ -446,14 +446,14 @@ class Compiler {
           line: 0,
           message: `无法启动排版：TeX 找不到主文档 ${path.basename(rootFile)}。请打开直接包含该文件的文件夹，或在状态栏切换主文档。`,
           detail: transcript.slice(-800),
-          source: 'texora'
+          source: 'folio'
         });
       }
       const failedStep = results.find(step => (step.code !== 0 || step.timedOut) && !step.recovered);
       const failedLabel = failedStep && (/^pass/.test(failedStep.pass) ? failedStep.exe : failedStep.pass.split(':')[0]);
       if (failedStep) {
         problems.unshift({
-          severity:'error', file:rootFile, line:0, source:'texora',
+          severity:'error', file:rootFile, line:0, source:'folio',
           message: failedStep.timedOut ? `${failedLabel} 编译超时` : `${failedLabel} 退出（${failedStep.code}）`,
           detail: [failedStep.detail, failedLabel === 'Biber' && projectRc && !latexmk
             ? '未检测到 latexmk。安装后，自动编译可读取项目的 latexmkrc。' : ''].filter(Boolean).join('\n')
@@ -462,7 +462,7 @@ class Compiler {
       const errors = problems.filter(p => p.severity === 'error');
       const ok = !!(pdfFresh && pdfStat && pdfStat.size > 0 && !timedOut && !failedStep && code === 0 && errors.length === 0);
       if (!ok && !errors.length) {
-        const problem = {severity:'error', file:rootFile, line:0, source:'texora', message:'编译未生成新的有效 PDF',
+        const problem = {severity:'error', file:rootFile, line:0, source:'folio', message:'编译未生成新的有效 PDF',
           detail:(transcript || logText || '排版程序未返回日志，请检查引擎路径与文件写入权限。').slice(-6000)};
         problems.push(problem); errors.push(problem);
       }
@@ -520,7 +520,7 @@ class Compiler {
       send('build:done', result);
       return result;
     } catch (err) {
-      if (token.cancelled || this.root !== projectRoot || this.project.revision !== revision || err.code === 'TEXORA_CANCELLED') return { ok: false, cancelled: true };
+      if (token.cancelled || this.root !== projectRoot || this.project.revision !== revision || err.code === 'FOLIO_CANCELLED') return { ok: false, cancelled: true };
       const result = {
         ok: false,
         engine,
@@ -529,7 +529,7 @@ class Compiler {
         duration: Date.now() - started,
         rootFile,
         pages: await this.readExistingPages(previewDir),
-        problems: [{ severity: 'error', file: rootFile, line: 0, message: err.message, source: 'texora' }],
+        problems: [{ severity: 'error', file: rootFile, line: 0, message: err.message, source: 'folio' }],
         errorCount: 1,
         warningCount: 0,
         transcriptTail: transcript.slice(-4000)

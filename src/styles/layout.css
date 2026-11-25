@@ -1,5 +1,5 @@
 /* ============================================================================
-   TeXora — application shell, panels, editor chrome and PDF preview
+   Folio — application shell, panels, editor chrome and PDF preview
    ========================================================================== */
 
 .app {
@@ -32,7 +32,6 @@
 }
 .brand-mark svg { width: 17px; height: 17px; }
 .brand-mark img { width: 28px; height: 28px; border-radius: 0; display: block; box-shadow: none; }
-.brand-beta { font: 600 8.5px/1 var(--font-ui); letter-spacing: 0.8px; color: var(--accent); border: 1px solid var(--accent-border); background: var(--accent-soft); padding: 3px 5px; border-radius: 6px; margin-left: 4px; transform: translateY(1px); }
 .brand-name { font-family: var(--font-display); font-size: 14.5px; font-weight: 660; letter-spacing: 0.25px; }
 .tb-sep { width: 1px; height: 18px; background: var(--border); }
 .project-pill {

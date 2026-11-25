@@ -1,6 +1,6 @@
 # 写作笔记
 
-本文件演示 TeXora 的 **Markdown 实时预览** 与一键转换为 LaTeX。
+本文件演示 Folio 的 **Markdown 实时预览** 与一键转换为 LaTeX。
 
 ## 待办
 

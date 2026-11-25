@@ -12,7 +12,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-let tmpRoot = path.join(os.tmpdir(), 'texora-run');
+let tmpRoot = path.join(os.tmpdir(), 'folio-run');
 try {
   fs.mkdirSync(tmpRoot, { recursive: true });
 } catch {

@@ -9,7 +9,7 @@ const { EventEmitter } = require('node:events');
 
 const IGNORED_DIRS = new Set([
   'node_modules', '.git', '.svn', '.hg', 'dist', 'release', '.latex_cache', '.build',
-  '.texora', '.vscode', '.idea', '__pycache__', '.cache', '.tmp', 'out'
+  '.folio', '.vscode', '.idea', '__pycache__', '.cache', '.tmp', 'out'
 ]);
 const TEXT_EXT = new Set([
   '.tex', '.bib', '.sty', '.cls', '.bst', '.md', '.txt', '.latexmkrc', '.cfg', '.def',
@@ -168,7 +168,7 @@ class ProjectService extends EventEmitter {
       this.watcher = fs.watch(this.root, { recursive: true, persistent: false }, (_ev, filename) => {
         if (!filename) return;
         const name = String(filename);
-        if (/(^|[\\/])(\.git|\.texora|node_modules|\.latex_cache|\.build|dist|release)([\\/]|$)/.test(name)) return;
+        if (/(^|[\\/])(\.git|\.folio|node_modules|\.latex_cache|\.build|dist|release)([\\/]|$)/.test(name)) return;
         clearTimeout(this._pending);
         this._pending = setTimeout(() => {
           this.emit('changed', { file: path.join(this.root, name) });

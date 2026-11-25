@@ -5,7 +5,6 @@
  */
 import appIcon from '../assets/icon.png';
 import { ctx } from './ctx.js';
-import { PROJECT_HOME, openExternalLink } from './external-links.js';
 import { openCodeDialog } from './code-dialog.js';
 import { monaco } from './editor.js';
 import {
@@ -192,7 +191,7 @@ export function createDialogs() {
         const leftModel = monaco.editor.createModel(left, 'latex');
         const rightModel = monaco.editor.createModel(right, 'latex');
         diffEditor = monaco.editor.createDiffEditor(host, {
-          theme: ctx.state.theme === 'light' ? 'texora-light' : 'texora-dark',
+          theme: ctx.state.theme === 'light' ? 'folio-light' : 'folio-dark',
           readOnly: true,
           renderSideBySide: true,
           automaticLayout: true,
@@ -293,7 +292,7 @@ export function createDialogs() {
       </div>`;
     const m = modal({
       title: '模板中心',
-      subtitle: '选择一个起点，TeXora 会创建完整项目结构（主文档 + 参考文献 + 常用宏包）',
+      subtitle: '选择一个起点，Folio 会创建完整项目结构（主文档 + 参考文献 + 常用宏包）',
       iconName: 'layers',
       width: 1060,
       height: 'min(84vh, 760px)',
@@ -363,11 +362,11 @@ export function createDialogs() {
   }
 
   function slug(s) {
-    return String(s || 'texora-project')
+    return String(s || 'folio-project')
       .toLowerCase()
       .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 40) || 'texora-project';
+      .slice(0, 40) || 'folio-project';
   }
 
   /* ------------------------------------------------------------ new project */
@@ -819,7 +818,7 @@ export function createDialogs() {
 
   /* ----------------------------------------------------------------- symbols */
   function openSymbols(groupId = '') {
-    const recent = JSON.parse(localStorage.getItem('texora.recentSymbols') || '[]');
+    const recent = JSON.parse(localStorage.getItem('folio.recentSymbols') || '[]');
     let active = groupId || SYMBOL_GROUPS[0].id;
     const body = `
       <div class="symbol-layout">
@@ -870,7 +869,7 @@ export function createDialogs() {
               insertSymbol(tex);
               if (!recent.includes(tex)) recent.unshift(tex);
               while (recent.length > 24) recent.pop();
-              localStorage.setItem('texora.recentSymbols', JSON.stringify(recent));
+              localStorage.setItem('folio.recentSymbols', JSON.stringify(recent));
             });
           }
         };
@@ -1242,9 +1241,9 @@ export function createDialogs() {
     const body = `
       <div class="about">
         <div class="about-hero">
-          <div class="about-mark"><img src="${appIcon}" alt="TeXora" /></div>
+          <div class="about-mark"><img src="${appIcon}" alt="Folio" /></div>
           <div>
-            <div class="about-title">TeXora</div>
+            <div class="about-title">Folio</div>
             <div class="about-ver">版本 ${escapeHtml(info.version)} · 本地优先的 LaTeX 写作工作台</div>
           </div>
         </div>
@@ -1258,16 +1257,13 @@ export function createDialogs() {
           <div class="about-item"><span>用户数据</span><strong class="mono">${escapeHtml(info.userData)}</strong></div>
           <div class="about-item"><span>Git</span><strong>${info.git ? '已检测到' : '未安装'}</strong></div>
         </div>
-        <div class="field-hint">TeXora 的所有文档处理均在本地完成；仅在启用 AI 功能时，所选上下文会发送到你配置的模型服务商。</div>
+        <div class="field-hint">Folio 的所有文档处理均在本地完成；仅在启用 AI 功能时，所选上下文会发送到你配置的模型服务商。</div>
       </div>`;
     modal({
-      title: '关于 TeXora',
+      title: '关于 Folio',
       width: 640,
       body,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><button class="btn btn-sm" data-project-home>${icon('external')}项目主页</button>`,
-      onMount: ({ root }) => {
-        root.querySelector('[data-project-home]').addEventListener('click', () => openExternalLink(ctx.api, PROJECT_HOME, toast));
-      }
+      foot: dialogButton('关闭')
     });
   }
 

@@ -222,7 +222,7 @@ const {
 
     // Send joinDoc command into page script
     for (const fn of listeners) {
-      fn({ source: sandboxWindow, data: { __texoraOlBridge: token, dir: 'toPage', type: 'joinDoc', payload: { docId: mainDocId, requestId: 'req-1' } } });
+      fn({ source: sandboxWindow, data: { __folioOlBridge: token, dir: 'toPage', type: 'joinDoc', payload: { docId: mainDocId, requestId: 'req-1' } } });
     }
     const joinMsg = posted.find((m) => m.type === 'joinDocResponse');
     assert.ok(joinMsg);
@@ -235,7 +235,7 @@ const {
     const os = require('node:os');
     const fsp = require('node:fs/promises');
     const path = require('node:path');
-    const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'texora-ol-compile-'));
+    const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'folio-ol-compile-'));
     const httpCalls = [];
     let compileStatus = 'success';
 
@@ -325,7 +325,7 @@ const {
     const os = require('node:os');
     const fsp = require('node:fs/promises');
     const path = require('node:path');
-    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'texora-ol-p3-'));
+    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'folio-ol-p3-'));
     const imgFile = path.join(tmpDir, 'diagram.png');
     await fsp.writeFile(imgFile, Buffer.from([137, 80, 78, 71]));
 

@@ -46,7 +46,7 @@ function randomOp(doc, rng, maxComponents = 3) {
 }
 
 // 1. Basic apply, compose, diffToOp, sha1Hash
-assert.equal(applyOp('hello world', [{ p: 5, d: ' world' }, { p: 5, i: ' TeXora' }]), 'hello TeXora');
+assert.equal(applyOp('hello world', [{ p: 5, d: ' world' }, { p: 5, i: ' Folio' }]), 'hello Folio');
 assert.deepEqual(compose([{ p: 0, i: 'ab' }], [{ p: 2, i: 'cd' }]), [{ p: 0, i: 'abcd' }]);
 assert.deepEqual(compose([{ p: 4, d: 'e' }], [{ p: 3, d: 'd' }]), [{ p: 3, d: 'de' }]);
 assert.equal(applyOp('\\section{Old}', diffToOp('\\section{Old}', '\\section{New}')), '\\section{New}');
@@ -71,9 +71,9 @@ assert.equal(
 // 2b. Full-document replacement (e.g., formatter / AI rewrite) shrinks to minimal diff OT op
 {
   const before = '\\section{Title}\nHello world!\n\\end{document}';
-  const after = '\\section{Title}\nHello TeXora!\n\\end{document}';
+  const after = '\\section{Title}\nHello Folio!\n\\end{document}';
   const op = changesToOp(before, [{ rangeOffset: 0, rangeLength: before.length, text: after }], after);
-  assert.deepEqual(op, [{ p: 22, d: 'world' }, { p: 22, i: 'TeXora' }]);
+  assert.deepEqual(op, [{ p: 22, d: 'world' }, { p: 22, i: 'Folio' }]);
   assert.equal(applyOp(before, op), after);
 }
 

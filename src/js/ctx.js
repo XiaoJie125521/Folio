@@ -41,9 +41,9 @@ export const ctx = {
     return this.commands.run(name, ...args);
   },
   emit(name, detail) {
-    window.dispatchEvent(new CustomEvent('texora:' + name, { detail }));
+    window.dispatchEvent(new CustomEvent('folio:' + name, { detail }));
   },
   on(name, handler) {
-    window.addEventListener('texora:' + name, (event) => handler(event.detail));
+    window.addEventListener('folio:' + name, (event) => handler(event.detail));
   }
 };

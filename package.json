@@ -1,9 +1,9 @@
 {
-  "name": "texora",
-  "version": "2.2.9",
-  "description": "TeXora — a modern local-first LaTeX editor for Windows and macOS with block editing, SyncTeX, local history and controlled AI assistance",
+  "name": "folio",
+  "version": "1.0.0",
+  "description": "Folio, a local-first workspace for writing LaTeX papers and Markdown notes and reading PDFs",
   "main": "electron/main.js",
-  "author": "TeXora Studio",
+  "author": "Folio",
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -22,7 +22,8 @@
     "test:window": "node scripts/test-window.cjs",
     "test:appearance": "node scripts/test-appearance.cjs",
     "test:editing": "node scripts/test-appearance.cjs tests/ui-202.mjs",
-    "dist:mac": "npm run build && electron-builder --mac --publish never"
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "app:mac": "node scripts/install-mac.cjs"
   },
   "devDependencies": {
     "electron": "38.8.6",
@@ -32,9 +33,9 @@
     "vite": "7.3.1"
   },
   "build": {
-    "appId": "com.texora.editor",
-    "productName": "TeXora",
-    "copyright": "Copyright © 2026 TeXora Studio",
+    "appId": "app.folio.editor",
+    "productName": "Folio",
+    "copyright": "Copyright © 2026 Folio",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -70,7 +71,7 @@
           ]
         }
       ],
-      "artifactName": "TeXora-Setup-${version}.${ext}"
+      "artifactName": "Folio-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -78,7 +79,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "TeXora",
+      "shortcutName": "Folio",
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh"
     },
@@ -123,7 +124,7 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
-      "icon": "build/icon.png",
+      "icon": "build/icon.icns",
       "target": [
         {
           "target": "dmg",
@@ -133,14 +134,13 @@
           ]
         }
       ],
-      "artifactName": "TeXora-${version}-mac-${arch}.${ext}"
+      "artifactName": "Folio-${version}-mac-${arch}.${ext}"
     }
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Derek-Y-JQ/TeXora.git"
+    "url": "https://github.com/XiaoJie125521/latex-editor.git"
   },
-  "homepage": "https://derek-y-jq.github.io/TeXora/",
   "dependencies": {
     "adm-zip": "0.6.1"
   }

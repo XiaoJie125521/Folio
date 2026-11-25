@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');const path=require('node:path');const os=require('node:os');
 const AdmZip=require('adm-zip');const {Overleaf,compare,unzip,safeName,projectAccess}=require('../electron/lib/overleaf');
 (async()=>{
- const dir=await fs.mkdtemp(path.join(os.tmpdir(),'texora-ol-')); const id='123456789012345678901234';
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'folio-ol-')); const id='123456789012345678901234';
  let cloud=new Map([['main.tex',Buffer.from('original\n')],['sections/a.tex',Buffer.from('section')],['image.png',Buffer.from([0,1,2])]]),uploads=0,access='owner',accessField='accessLevel',fail=false;
  const zip=()=>{const z=new AdmZip();for(const [n,b]of cloud)z.addFile(n,b);return z.toBuffer();};
  const transport={json:async()=>({projects:[{_id:id,name:'论文',[accessField]:access}]}),zip:async()=>zip(),tree:async()=>({}),upload:async(_id,_tree,n,b)=>{if(fail)throw Error('network');uploads++;cloud.set(n,b);},remove:async(_id,_tree,n)=>cloud.delete(n)};

@@ -65,14 +65,14 @@ assert.equal(A.appendBlock('# T\n', 'X'), '# T\n\nX');
 assert.equal(A.appendBlock('# T\n\n', 'X'), '# T\n\nX');
 assert.equal(A.appendBlock('# T', 'X'), '# T\n\nX');
 
-/* ----- storage: inside the project → .texora, elsewhere → userData; fingerprint is validated */
-const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'texora-annot-'));
+/* ----- storage: inside the project → .folio, elsewhere → userData; fingerprint is validated */
+const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'folio-annot-'));
 const project = path.join(tmp, 'project');
 const userData = path.join(tmp, 'ud');
 await fs.mkdir(path.join(project, 'papers'), { recursive: true });
 const inside = { pdf: path.join(project, 'papers', 'a.pdf'), fingerprint: 'ABCDEF0123456789', projectRoot: project, userData };
 const outside = { pdf: path.join(tmp, 'elsewhere', 'b.pdf'), fingerprint: 'fedcba9876543210', projectRoot: project, userData };
-assert.equal(store.annotationFile(inside), path.join(project, '.texora', 'annotations', 'abcdef0123456789.json'));
+assert.equal(store.annotationFile(inside), path.join(project, '.folio', 'annotations', 'abcdef0123456789.json'));
 assert.equal(store.annotationFile(outside), path.join(userData, 'annotations', 'fedcba9876543210.json'));
 assert.throws(() => store.annotationFile({ ...inside, fingerprint: '../../etc' }));
 assert.throws(() => store.annotationFile({ ...inside, fingerprint: '' }));
@@ -93,7 +93,7 @@ assert.equal(back.highlights.length, 1);
 assert.deepEqual(back.highlights[0].rects, [[0.1, 0.2, 0.3, 0.02]]);
 assert.equal(back.highlights[0].note, '批注');
 assert.equal(back.highlights[0].excerpted, false);
-const leftovers = (await fs.readdir(path.join(project, '.texora', 'annotations'))).filter((f) => f.endsWith('.tmp'));
+const leftovers = (await fs.readdir(path.join(project, '.folio', 'annotations'))).filter((f) => f.endsWith('.tmp'));
 assert.deepEqual(leftovers, []);
 await store.save(outside, { highlights: [] });
 assert.equal(JSON.parse(await fs.readFile(store.annotationFile(outside), 'utf8')).file, path.resolve(outside.pdf));

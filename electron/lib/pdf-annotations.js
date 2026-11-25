@@ -2,7 +2,7 @@
 /**
  * Where PDF highlights live. Keyed by the PDF's own fingerprint (from PDF.js), so renaming
  * or moving the file keeps its highlights.
- *   - PDF inside the open project → <project>/.texora/annotations/<fingerprint>.json (travels with the project)
+ *   - PDF inside the open project → <project>/.folio/annotations/<fingerprint>.json (travels with the project)
  *   - any other PDF               → <userData>/annotations/<fingerprint>.json
  */
 const fs = require('node:fs');
@@ -24,7 +24,7 @@ function isInside(child, parent) {
 
 function annotationFile({ pdf, fingerprint, projectRoot, userData }) {
   const fp = cleanFingerprint(fingerprint);
-  const base = isInside(pdf, projectRoot) ? path.join(projectRoot, '.texora', 'annotations') : path.join(userData, 'annotations');
+  const base = isInside(pdf, projectRoot) ? path.join(projectRoot, '.folio', 'annotations') : path.join(userData, 'annotations');
   return path.join(base, fp + '.json');
 }
 

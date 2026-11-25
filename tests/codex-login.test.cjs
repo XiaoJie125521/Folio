@@ -7,13 +7,13 @@ const path = require('node:path');
 const {startCodexLogin} = require('../electron/lib/codex-login');
 
 async function exercise(scenario, rejectBrowser=false) {
-  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'texora-login-'));
+  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'folio-login-'));
   const entry=path.join(cwd,'fixture.cjs');
   fs.copyFileSync(path.join(__dirname,'fixtures/agent-provider.cjs'),entry);
   const events=[], opened=[];
   try {
     const error=await new Promise(resolve=>{
-      startCodexLogin({exe:process.execPath,args:[entry]}, {cwd,env:{...process.env,TEXORA_LOGIN_FIXTURE:scenario}},
+      startCodexLogin({exe:process.execPath,args:[entry]}, {cwd,env:{...process.env,FOLIO_LOGIN_FIXTURE:scenario}},
         event=>events.push(event),url=>{
           opened.push(url);
           if (rejectBrowser) throw Error('no handler');

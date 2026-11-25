@@ -11,15 +11,15 @@
 !macroend
 
 !macro customInstall
-  WriteRegStr SHCTX "Software\Classes\Directory\shell\TeXora" "" "用 TeXora 打开"
-  WriteRegStr SHCTX "Software\Classes\Directory\shell\TeXora" "Icon" '"$INSTDIR\TeXora.exe"'
-  WriteRegStr SHCTX "Software\Classes\Directory\shell\TeXora\command" "" '"$INSTDIR\TeXora.exe" --project="%1"'
-  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\TeXora" "" "用 TeXora 打开"
-  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\TeXora" "Icon" '"$INSTDIR\TeXora.exe"'
-  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\TeXora\command" "" '"$INSTDIR\TeXora.exe" --project="%V"'
+  WriteRegStr SHCTX "Software\Classes\Directory\shell\Folio" "" "用 Folio 打开"
+  WriteRegStr SHCTX "Software\Classes\Directory\shell\Folio" "Icon" '"$INSTDIR\Folio.exe"'
+  WriteRegStr SHCTX "Software\Classes\Directory\shell\Folio\command" "" '"$INSTDIR\Folio.exe" --project="%1"'
+  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\Folio" "" "用 Folio 打开"
+  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\Folio" "Icon" '"$INSTDIR\Folio.exe"'
+  WriteRegStr SHCTX "Software\Classes\Directory\Background\shell\Folio\command" "" '"$INSTDIR\Folio.exe" --project="%V"'
 !macroend
 
 !macro customUnInstall
-  DeleteRegKey SHCTX "Software\Classes\Directory\shell\TeXora"
-  DeleteRegKey SHCTX "Software\Classes\Directory\Background\shell\TeXora"
+  DeleteRegKey SHCTX "Software\Classes\Directory\shell\Folio"
+  DeleteRegKey SHCTX "Software\Classes\Directory\Background\shell\Folio"
 !macroend

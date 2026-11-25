@@ -1,5 +1,5 @@
 /**
- * CDP-based UI verification: launches TeXora with remote debugging enabled,
+ * CDP-based UI verification: launches Folio with remote debugging enabled,
  * then evaluates JS / clicks / takes screenshots over the DevTools protocol.
  *
  * Examples:
@@ -32,8 +32,8 @@ const shot = flag('shot', '');
 const scriptFile = flag('script', '');
 const evalExpr = flag('eval', '');
 const clickSel = flag('click', '');
-const electronExe = process.env.TEXORA_ELECTRON || 'C:\\Temp\\etest\\electron.exe';
-const packagedApp = process.env.TEXORA_APP || '';
+const electronExe = process.env.FOLIO_ELECTRON || 'C:\\Temp\\etest\\electron.exe';
+const packagedApp = process.env.FOLIO_APP || '';
 const port = Number(process.env.CDP_PORT || 9333);
 const logPath = path.join(root, '.capture', 'last-run.log');
 fs.mkdirSync(path.join(root, '.capture'), { recursive: true });

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Minimal sandboxed preload for TeXora's hidden Overleaf live bridge window.
+ * Minimal sandboxed preload for Folio's hidden Overleaf live bridge window.
  * Relays structured JSON messages between Overleaf's main-world Socket.IO
  * script and Electron main process using a per-window random handshake token.
  */
@@ -15,7 +15,7 @@ ipcRenderer.invoke('overleaf-bridge:handshake').then((token) => {
 window.addEventListener('message', (event) => {
   if (event.source !== window || !bridgeToken) return;
   const data = event.data;
-  if (!data || data.__texoraOlBridge !== bridgeToken || data.dir !== 'toMain') return;
+  if (!data || data.__folioOlBridge !== bridgeToken || data.dir !== 'toMain') return;
   ipcRenderer.send('overleaf-bridge:event', {
     token: bridgeToken,
     type: data.type,
@@ -26,7 +26,7 @@ window.addEventListener('message', (event) => {
 ipcRenderer.on('overleaf-bridge:cmd', (_event, msg) => {
   if (!bridgeToken || !msg || msg.token !== bridgeToken) return;
   window.postMessage({
-    __texoraOlBridge: bridgeToken,
+    __folioOlBridge: bridgeToken,
     dir: 'toPage',
     type: msg.type,
     payload: msg.payload

@@ -216,7 +216,7 @@ function buildBridgeScript(token) {
   return `(() => {
     const TOKEN = ${JSON.stringify(token)};
     const emit = (type, payload) => {
-      window.postMessage({ __texoraOlBridge: TOKEN, dir: 'toMain', type, payload }, window.location.origin);
+      window.postMessage({ __folioOlBridge: TOKEN, dir: 'toMain', type, payload }, window.location.origin);
     };
     let socket = null;
     let joined = false;
@@ -269,7 +269,7 @@ function buildBridgeScript(token) {
     window.addEventListener('message', (event) => {
       if (event.source !== window) return;
       const data = event.data;
-      if (!data || data.__texoraOlBridge !== TOKEN || data.dir !== 'toPage') return;
+      if (!data || data.__folioOlBridge !== TOKEN || data.dir !== 'toPage') return;
       handleCmd(data.type, data.payload);
     });
 
@@ -529,7 +529,7 @@ class OverleafLiveManager {
     };
 
     // Block Overleaf's own web page inside the hidden bridge window from firing
-    // background auto-compiles that race with TeXora's cloud compile and trigger
+    // background auto-compiles that race with Folio's cloud compile and trigger
     // `too-recently-compiled` errors. Main-process session.fetch has no webContentsId.
     const webRequest = this.session?.session?.webRequest;
     const filter = { urls: [`${ORIGIN}/project/*/compile*`] };

@@ -20,5 +20,5 @@ A & B
 \draw (0,0) -- (1,1);
 \end{tikzpicture}
 \end{document}`);
-const env={...process.env,TEXORA_USER_DATA:process.env.TEXORA_USER_DATA||path.resolve('.capture/preview-refresh-profile-'+Date.now())};
-const child=spawn(process.execPath,['scripts/cdp.mjs','--script','tests/ui-preview.mjs','--',...(process.env.TEXORA_TEST_NO_SANDBOX==='1'?['--no-sandbox']:[]),'--project='+root],{env,stdio:'inherit',windowsHide:true});child.on('exit',code=>{process.exitCode=code||0;});
+const env={...process.env,FOLIO_USER_DATA:process.env.FOLIO_USER_DATA||path.resolve('.capture/preview-refresh-profile-'+Date.now())};
+const child=spawn(process.execPath,['scripts/cdp.mjs','--script','tests/ui-preview.mjs','--',...(process.env.FOLIO_TEST_NO_SANDBOX==='1'?['--no-sandbox']:[]),'--project='+root],{env,stdio:'inherit',windowsHide:true});child.on('exit',code=>{process.exitCode=code||0;});

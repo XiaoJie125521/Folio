@@ -41,7 +41,7 @@ if (args.includes('app-server')) {
       output({id:request.id,result:{data,nextCursor:first ? 'next' : null}});
     }
     if(request.method==='account/login/start') {
-      const scenario=process.env.TEXORA_LOGIN_FIXTURE;
+      const scenario=process.env.FOLIO_LOGIN_FIXTURE;
       if (scenario==='port' && request.params.type==='chatgpt')
         return output({id:request.id,error:{message:'Port 1455 is already in use'}});
       if (scenario==='error') return output({id:request.id,error:{message:'Configuration invalid: token=secret-fixture'}});

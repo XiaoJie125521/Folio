@@ -46,7 +46,7 @@ function parseClaudeModelList(rawModels) {
 // model catalog (the same zero-cost handshake used by the official Agent SDK).
 function listClaudeModels(spec, options) {
   return new Promise((resolve, reject) => {
-    const requestId = 'texora-init-1';
+    const requestId = 'folio-init-1';
     const child = spawn(spec.exe, [
       ...spec.args,
       '-p',

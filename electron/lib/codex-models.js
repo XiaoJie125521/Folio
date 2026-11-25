@@ -49,7 +49,7 @@ function listCodexModels(spec, options) {
       cursors.add(cursor);
       page(cursor);
     });
-    write({id:1,method:'initialize',params:{clientInfo:{name:'texora',title:'TeXora',version},capabilities:null}});
+    write({id:1,method:'initialize',params:{clientInfo:{name:'folio',title:'Folio',version},capabilities:null}});
   });
 }
 module.exports = {listCodexModels};

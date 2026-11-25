@@ -1,5 +1,5 @@
 /* ============================================================================
-   TeXora · Claude style
+   Folio · Claude style
 
    Warm paper, quiet chrome, one clay accent.
    1. Two warm neutrals carry the layout: the chrome (title bar, activity bar,
@@ -103,7 +103,6 @@ html[data-style="claude"] .statusbar { background: var(--bg); border-top: 1px so
 html[data-style="claude"] .sb-item { border-radius: var(--r-sm); }
 
 /* title bar */
-html[data-style="claude"] .brand-beta { color: var(--text-3); background: transparent; border-color: var(--border-strong); border-radius: var(--r-xs); }
 html[data-style="claude"] .project-pill { border-radius: var(--r-md); }
 html[data-style="claude"] .cmdk { background: var(--inset); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: none; color: var(--text-3); }
 html[data-style="claude"] .cmdk:hover { background: var(--inset); border-color: var(--border-strong); box-shadow: none; }

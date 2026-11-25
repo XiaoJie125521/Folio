@@ -79,7 +79,7 @@ function startCodexLogin(spec, options, emit, openBrowser, onEnd) {
       if (!ended) emit({browserError:'系统未能打开默认浏览器，请点击「打开登录页面」或复制链接。'});
     });
   });
-  write({id:1,method:'initialize',params:{clientInfo:{name:'texora',title:'TeXora',version},capabilities:null}});
+  write({id:1,method:'initialize',params:{clientInfo:{name:'folio',title:'Folio',version},capabilities:null}});
   return {cancel:()=>finish()};
 }
 module.exports={startCodexLogin,safeError};

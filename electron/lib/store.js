@@ -12,8 +12,6 @@ const DEFAULT_SETTINGS = {
   version: 2,
   general: {
     language: 'zh-CN',
-    autoCheckUpdates: true,
-    lastUpdateCheck: 0,
     reopenLastProject: false,
     confirmExit: true,
     recentLimit: 12
@@ -212,7 +210,7 @@ class Store extends EventEmitter {
       migrated = true;
     }
     // Two interface styles remain, Claude (default) and Apple. Profiles saved on the removed
-    // TeXora Studio or Endfield styles move to Claude, and their accent settings are dropped.
+    // Studio or Endfield styles move to Claude, and their accent settings are dropped.
     const look = this.data.appearance;
     if (look && !['claude', 'apple'].includes(look.uiStyle)) {
       look.uiStyle = 'claude';
@@ -227,6 +225,13 @@ class Store extends EventEmitter {
       delete this.data.ui.endfieldTipShown;
       migrated = true;
     }
+    // The app no longer checks for updates online; drop that feature's leftover settings.
+    const general = this.data.general;
+    if (general && ('autoCheckUpdates' in general || 'lastUpdateCheck' in general)) {
+      delete general.autoCheckUpdates;
+      delete general.lastUpdateCheck;
+      migrated = true;
+    }
     if (Array.isArray(actions)) {
       for (const a of actions) if (a.id === 'ask' && a.label === '提问') a.label = '解释';
     }
@@ -238,7 +243,14 @@ class Store extends EventEmitter {
     const encrypted = this.data.ai?.apiKeyEncrypted;
     if (encrypted) {
       if (!storage.isEncryptionAvailable()) throw new Error('OS credential encryption is unavailable');
-      this.data.ai.apiKey = storage.decryptString(Buffer.from(encrypted, 'base64'));
+      try {
+        this.data.ai.apiKey = storage.decryptString(Buffer.from(encrypted, 'base64'));
+      } catch {
+        // Encrypted under another app name or keychain entry (settings carried over from an
+        // earlier install), so it cannot be read here. Drop it and ask again rather than not start.
+        delete this.data.ai.apiKeyEncrypted;
+        this.data.ai.apiKey = '';
+      }
     }
     this._save();
   }

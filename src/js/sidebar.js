@@ -314,7 +314,7 @@ export class Sidebar {
     this.expanded = new Set();
     if (!root) return;
     try {
-      const saved = JSON.parse(localStorage.getItem('texora.tree.expanded:' + root) || '[]');
+      const saved = JSON.parse(localStorage.getItem('folio.tree.expanded:' + root) || '[]');
       for (const p of saved) if (typeof p === 'string' && isInsideDir(p, root)) this.expanded.add(p);
     } catch {}
   }
@@ -323,7 +323,7 @@ export class Sidebar {
     const root = ctx.state.project.root;
     if (!root || this.expandedRoot !== root) return;
     try {
-      localStorage.setItem('texora.tree.expanded:' + root, JSON.stringify([...this.expanded].filter((p) => isInsideDir(p, root)).slice(0, 800)));
+      localStorage.setItem('folio.tree.expanded:' + root, JSON.stringify([...this.expanded].filter((p) => isInsideDir(p, root)).slice(0, 800)));
     } catch {}
   }
 
@@ -1271,7 +1271,7 @@ export class Sidebar {
   renderGitStatus(st) {
     const panel = this.panels.git;
     if (!st || st.available === false) {
-      panel.innerHTML = `<div class="empty-hint">${icon('git')}<br/><strong>未检测到 Git</strong><br/><span class="muted">安装 Git for Windows 后重启 TeXora 即可使用版本控制面板</span><div style="margin-top:12px"><button class="btn btn-sm" data-ext="https://git-scm.com/download/win">下载 Git for Windows</button></div></div>`;
+      panel.innerHTML = `<div class="empty-hint">${icon('git')}<br/><strong>未检测到 Git</strong><br/><span class="muted">安装 Git for Windows 后重启 Folio 即可使用版本控制面板</span><div style="margin-top:12px"><button class="btn btn-sm" data-ext="https://git-scm.com/download/win">下载 Git for Windows</button></div></div>`;
       panel.querySelector('[data-ext]')?.addEventListener('click', (e) => ctx.api.openExternal(e.target.dataset.ext));
       return;
     }
@@ -1432,7 +1432,7 @@ export class Sidebar {
       return;
     }
     box.innerHTML = this.aiThread.map(m => `<div class="ai-msg ${m.role} ${m.error ? 'error' : ''} ${m.applied ? 'applied' : ''}" ${m.resultId ? `data-result-id="${escapeHtml(m.resultId)}" role="button" tabindex="0" aria-label="打开 AI 建议"` : ''}>
-      <div class="ai-msg-head">${m.role === 'user' ? '你' : 'TeXora AI'}${m.time ? ` · ${escapeHtml(m.time)}` : ''}${m.applied ? '<span class="ai-applied-badge">已修改</span>' : ''}</div>
+      <div class="ai-msg-head">${m.role === 'user' ? '你' : 'Folio AI'}${m.time ? ` · ${escapeHtml(m.time)}` : ''}${m.applied ? '<span class="ai-applied-badge">已修改</span>' : ''}</div>
       <div class="ai-msg-body markdown-body">${m.role==='assistant'&&!m.pending?renderMarkdown(m.text||''):escapeHtml(m.text||'')}</div>
       ${m.resultId ? `<div class="ai-msg-actions"><button class="btn btn-tiny">${m.applied ? '查看已修改内容' : m.responseMode === 'answer' ? '查看回答' : '打开 Diff 建议'}</button></div>` : ''}</div>`).join('');
     for (const message of $$('[data-result-id]', box)) {

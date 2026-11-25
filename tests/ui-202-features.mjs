@@ -13,7 +13,7 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
   assert.ok(await evalJs('!!document.querySelector(".split-btn [data-menu=build]")'));
 
   // Symbols are typeset by KaTeX on one sheet; hovering shows the LaTeX code.
-  await evalJs('window.__texora.dialogs.openSymbols("greek")');
+  await evalJs('window.__folio.dialogs.openSymbols("greek")');
   await until('document.querySelectorAll(".symbol-math .symbol-btn .katex").length>=30');
   for (const group of ['operators', 'relations', 'arrows', 'calculus', 'structures', 'spacing']) {
     await evalJs(`document.querySelector('.symbol-tabs [data-group="${group}"]').click()`);
@@ -29,21 +29,21 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
   assert.equal(readout.code, '\\frac{}{}', 'hover shows the LaTeX code without placeholders');
   assert.equal(readout.tip, '\\frac{}{}', 'tooltip carries the same code');
   await shot('.capture/202-symbols.png');
-  await evalJs('window.__texora.dialogs.close()');
+  await evalJs('window.__folio.dialogs.close()');
 
   // PDF full screen and presentation.
   const pdf = path.resolve('samples/demo/main.pdf');
   if (fs.existsSync(pdf)) {
-    await evalJs(`window.__texora.preview.openPdf(${JSON.stringify(pdf)},{standalone:true})`);
-    await until('window.__texora.preview.pageEls.length>1 && !!window.__texora.preview.pdfDocument', 'pdf open');
-    const total = await evalJs('window.__texora.preview.pageEls.length');
+    await evalJs(`window.__folio.preview.openPdf(${JSON.stringify(pdf)},{standalone:true})`);
+    await until('window.__folio.preview.pageEls.length>1 && !!window.__folio.preview.pdfDocument', 'pdf open');
+    const total = await evalJs('window.__folio.preview.pageEls.length');
     await gesture('document.querySelector("[data-cmd=\\"preview.fullscreen\\"]").click()');
     await until('document.fullscreenElement?.id==="previewPane"', 'pane full screen');
     await sleep(400); await shot('.capture/202-pdf-fullscreen.png');
     await gesture('document.exitFullscreen()');
     await until('!document.fullscreenElement', 'leave full screen');
 
-    await evalJs('window.__texora.preview.scrollToPage(1)'); await sleep(300);
+    await evalJs('window.__folio.preview.scrollToPage(1)'); await sleep(300);
     await gesture('document.querySelector("[data-cmd=\\"preview.present\\"]").click()');
     await until('!!document.querySelector(".pdf-present .pp-page")', 'first slide');
     assert.equal(await evalJs('document.querySelector(".pp-count").textContent'), '1 / ' + total);
@@ -61,19 +61,19 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
   } else console.log('skip PDF full screen / presentation: samples/demo/main.pdf not found');
 
   // Recent projects can be removed from the welcome page; nothing on disk changes.
-  const recent = ['C:/texora-test/alpha', 'C:/texora-test/beta', 'C:/texora-test/gamma'].map((p, i) => ({ path: p, name: p.split('/').pop(), at: 1 + i }));
-  await evalJs(`window.__texora.api.settings.set('ui.recent',${JSON.stringify(recent)})`);
+  const recent = ['C:/folio-test/alpha', 'C:/folio-test/beta', 'C:/folio-test/gamma'].map((p, i) => ({ path: p, name: p.split('/').pop(), at: 1 + i }));
+  await evalJs(`window.__folio.api.settings.set('ui.recent',${JSON.stringify(recent)})`);
   // Earlier steps leave edited buffers; close without the unsaved-changes prompt.
-  await evalJs('(()=>{for(const d of window.__texora.state.docs.values())d.dirty=false;window.__texora.cmd("project.close");return true})()');
+  await evalJs('(()=>{for(const d of window.__folio.state.docs.values())d.dirty=false;window.__folio.cmd("project.close");return true})()');
   await until('!!document.querySelector("#editorEmpty:not(.hidden)")', 'welcome page');
   await until('document.querySelectorAll("#emptyRecent .empty-recent-row").length===3', 'three recent rows');
   await shot('.capture/202-welcome-recent.png');
-  await evalJs('document.querySelector("#emptyRecent [data-remove=\\"C:/texora-test/beta\\"]").click()');
+  await evalJs('document.querySelector("#emptyRecent [data-remove=\\"C:/folio-test/beta\\"]").click()');
   await until('document.querySelectorAll("#emptyRecent .empty-recent-row").length===2', 'row removed');
-  const stored = await evalJs('window.__texora.api.project.info().then(i=>i.recent.map(r=>r.path))');
-  assert.deepEqual(stored, ['C:/texora-test/alpha', 'C:/texora-test/gamma'], 'removal is saved');
+  const stored = await evalJs('window.__folio.api.project.info().then(i=>i.recent.map(r=>r.path))');
+  assert.deepEqual(stored, ['C:/folio-test/alpha', 'C:/folio-test/gamma'], 'removal is saved');
 
   // Launch lands on the welcome page unless the user turns reopening back on.
-  assert.equal(await evalJs('window.__texora.api.info().then(i=>i.settings.general.reopenLastProject)'), false);
+  assert.equal(await evalJs('window.__folio.api.info().then(i=>i.settings.general.reopenLastProject)'), false);
   console.log('PASS ribbon engine removal, KaTeX symbol palette with code readout, PDF full screen and presentation, removable recent projects, welcome page on launch');
 }

@@ -76,7 +76,6 @@ export function createCommands() {
   register({ id: 'view.toggleTheme', title: '切换昼 / 夜主题', group: '视图', icon: 'moon', keys: 'Ctrl+Shift+L', run: () => ctx.app.toggleTheme() });
   register({ id: 'view.sidebar', title: '显示侧边栏面板', group: '视图', icon: 'layers', run: (panel) => ctx.sidebar.show(panel) });
   register({ id: 'view.focusMode', title: '专注模式（折叠两侧）', group: '视图', icon: 'target', keys: 'F11', run: () => ctx.app.toggleFocusMode() });
-  register({ id: 'app.checkUpdates', title: '检查软件更新', group: '帮助', icon: 'download', run: () => ctx.app.checkUpdates(true) });
   register({ id: 'view.shortcuts', title: '快捷键一览', group: '视图', icon: 'keyboard', run: () => ctx.dialogs.openShortcuts() });
 
   /* -------------------------------------------------------------- preview */
@@ -99,7 +98,7 @@ export function createCommands() {
   register({ id: 'editor.find', title: '在当前文件中查找', group: '编辑', icon: 'search', keys: 'Ctrl+F', run: () => ctx.app.findInFile() });
   register({ id: 'editor.replace', title: '在当前文件中替换', group: '编辑', icon: 'refresh', keys: 'Ctrl+H', run: () => ctx.app.replaceInFile() });
   register({ id: 'editor.gotoLine', title: '跳转到行', group: '编辑', icon: 'target', keys: 'Ctrl+G', run: () => ctx.app.gotoLinePrompt() });
-  register({ id: 'editor.selectAll', title: '全选', group: '编辑', icon: 'copy', hidden: true, run: () => ctx.editor?.editor.trigger('texora', 'editor.action.selectAll') });
+  register({ id: 'editor.selectAll', title: '全选', group: '编辑', icon: 'copy', hidden: true, run: () => ctx.editor?.editor.trigger('folio', 'editor.action.selectAll') });
   register({ id: 'editor.insertSnippet', title: '插入代码片段', group: '编辑', icon: 'code', run: () => ctx.app.triggerSuggest() });
   register({ id: 'editor.comment', title: '注释 / 取消注释', group: '编辑', icon: 'code', keys: 'Ctrl+/', run: () => ctx.app.toggleComment() });
   register({ id: 'editor.duplicateLine', title: '复制当前行', group: '编辑', icon: 'copy', keys: 'Shift+Alt+Down', run: () => ctx.app.duplicateLine() });
@@ -154,7 +153,7 @@ export function createCommands() {
   /* -------------------------------------------------------------- settings */
   register({ id: 'settings.open', title: '打开设置', group: '设置', icon: 'sliders', keys: 'Ctrl+,', run: (section) => ctx.settingsUI.open(section) });
   register({ id: 'settings.reset', title: '恢复默认设置', group: '设置', icon: 'refresh', run: () => ctx.settingsUI.resetAll() });
-  register({ id: 'help.about', title: '关于 TeXora', group: '帮助', icon: 'info', run: () => ctx.dialogs.openAbout() });
+  register({ id: 'help.about', title: '关于 Folio', group: '帮助', icon: 'info', run: () => ctx.dialogs.openAbout() });
   register({ id: 'help.sphinx', title: '检查 TeX 环境', group: '帮助', icon: 'shield', run: () => ctx.app.checkTexEnvironment() });
 
   /* ------------------------------------------------------------- keybinding */
@@ -282,7 +281,7 @@ export function createCommands() {
           <kbd>Esc</kbd>
         </div>
         <div class="palette-list" id="paletteList"></div>
-        <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 执行</span><span><kbd>Esc</kbd> 关闭</span><span class="spacer"></span><span>TeXora 命令面板</span></div>
+        <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 执行</span><span><kbd>Esc</kbd> 关闭</span><span class="spacer"></span><span>Folio 命令面板</span></div>
       </div>`;
     layer.classList.add('open');
     const input = layer.querySelector('#paletteInput');
