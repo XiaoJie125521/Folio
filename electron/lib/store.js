@@ -19,13 +19,11 @@ const DEFAULT_SETTINGS = {
     recentLimit: 12
   },
   appearance: {
-    uiStyle: 'studio',
-    endfieldColor: 'yellow',
+    uiStyle: 'claude',
     theme: 'light',
-    accent: 'blue',
     codeTheme: 'auto',
     customCss: '',
-    uiScale: 100,
+    uiScale: 90,
     compact: false,
     reduceMotion: false,
     pdfInvertInDark: true,
@@ -46,8 +44,8 @@ const DEFAULT_SETTINGS = {
     wordWrap: false,
     minimap: false,
     ligatures: true,
-    fontSize: 14.5,
-    lineHeight: 1.72,
+    fontSize: 14,
+    lineHeight: 1.6,
     editorFont: 'Cascadia Code',
     autoCloseEnv: true,
     autoCloseEnd: true,
@@ -213,9 +211,20 @@ class Store extends EventEmitter {
       this.data.migrations = { ...this.data.migrations, welcomeOnLaunch202: true };
       migrated = true;
     }
-    // 2.0.2: the Endfield accents are yellow / lime / ice / amber; the earlier cyan maps to ice.
-    if (this.data.appearance?.endfieldColor === 'cyan') {
-      this.data.appearance.endfieldColor = 'ice';
+    // Two interface styles remain, Claude (default) and Apple. Profiles saved on the removed
+    // TeXora Studio or Endfield styles move to Claude, and their accent settings are dropped.
+    const look = this.data.appearance;
+    if (look && !['claude', 'apple'].includes(look.uiStyle)) {
+      look.uiStyle = 'claude';
+      migrated = true;
+    }
+    if (look && ('endfieldColor' in look || 'accent' in look)) {
+      delete look.endfieldColor;
+      delete look.accent;
+      migrated = true;
+    }
+    if (this.data.ui && 'endfieldTipShown' in this.data.ui) {
+      delete this.data.ui.endfieldTipShown;
       migrated = true;
     }
     if (Array.isArray(actions)) {

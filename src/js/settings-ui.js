@@ -84,9 +84,6 @@ export function createSettingsUI() {
     </div>`;
   }
 
-  // Endfield accents: fills only, ink text on top (10:1 or better on each).
-  const EF_ACCENTS = [['yellow', '#FFFA00', '标准黄'], ['lime', '#B8FF3D', '青柠'], ['ice', '#7DE6FF', '冰蓝'], ['amber', '#FFB31F', '琥珀']];
-  const efAccent = (s) => { const c = s.appearance.endfieldColor === 'cyan' ? 'ice' : s.appearance.endfieldColor; return EF_ACCENTS.some(([id]) => id === c) ? c : 'yellow'; };
   const group = (title) => `<div class="setting-group">${escapeHtml(title)}</div>`;
 
   function renderEditor() {
@@ -110,7 +107,7 @@ export function createSettingsUI() {
         ${switchRow('editor.minimap', '显示代码缩略图', '右侧 minimap 概览')}
         ${switchRow('editor.ligatures', '编程连字（Ligatures）', '启用 Cascadia Code / Fira Code 的连字特性')}
         ${inputRow('editor.fontSize', '源码区字号（px）', '', { type: 'number', width: 100 })}
-        ${inputRow('editor.lineHeight', '行高倍数', '默认 1.72', { type: 'number', width: 100 })}
+        ${inputRow('editor.lineHeight', '行高倍数', '默认 1.6', { type: 'number', width: 100 })}
       </div>
       ${group('自动补全与闭合')}
       <div class="setting-card">
@@ -338,12 +335,7 @@ export function createSettingsUI() {
       <h2 class="settings-section-title">外观与主题</h2>
       <p class="settings-section-desc">选择适合长时间写作的界面样式与明暗主题，调整界面缩放和 PDF 阅读配色。</p>
       ${group('视觉风格')}
-      <div class="setting-card">${selectRow('appearance.uiStyle', '界面样式', '样式与明暗主题独立，可随时切换。', [['studio','TeXora · 精细工作台'],['endfield','Endfield · 工业风格']])}</div>
-      <div class="ef-accent-settings">${group('主题色')}
-      <p class="setting-desc">只用于当前位置、主要操作和需要留意的提示，其余界面保持黑白灰。</p>
-      <div class="ef-accent-row" role="group" aria-label="主题色">
-        ${EF_ACCENTS.map(([id, hex, name]) => `<button class="ef-accent ${efAccent(s) === id ? 'active' : ''}" data-ef-accent-choice="${id}" aria-pressed="${efAccent(s) === id}" style="--sw:${hex}"><span class="ef-accent-swatch"></span><span class="ef-accent-text"><span class="ef-accent-hex">${hex}</span><span class="ef-accent-name">${name}</span></span></button>`).join('')}
-      </div></div>
+      <div class="setting-card">${selectRow('appearance.uiStyle', '界面样式', '样式与明暗主题独立，可随时切换。', [['claude','Claude · 暖色简洁'],['apple','Apple · 原生风格']])}</div>
       ${group('主题')}
       <div class="theme-cards">
         <button class="theme-card ${s.appearance.theme === 'light' ? 'active' : ''}" data-theme-choice="light">
@@ -359,7 +351,7 @@ export function createSettingsUI() {
         <button class="theme-card ${s.appearance.theme === 'system' ? 'active' : ''}" data-theme-choice="system">
           <div class="theme-swatch system"><span></span><span></span><span></span></div>
           <div class="theme-name">${icon('refresh')}跟随系统</div>
-          <div class="theme-desc">自动匹配 Windows 应用模式</div>
+          <div class="theme-desc">跟随系统的浅色或深色外观</div>
         </button>
       </div>
       ${group('代码外观')}
@@ -368,18 +360,10 @@ export function createSettingsUI() {
         ${selectRow('appearance.codeTheme', '代码高亮主题', '也可在编辑区右上角直接切换；跟随日夜会自动切换', CODE_THEMES.map(([id, label]) => [id, label]))}
         ${textAreaRow('appearance.customCss', '自定义 CSS', '高级：覆盖界面或编辑器样式，保存后立即生效', 6)}
       </div>
-      <div class="studio-accent-settings">${group('强调色')}
-      <div class="accent-row">
-        ${[['violet', '#8b7cf8'], ['blue', '#3b82f6'], ['emerald', '#10b981'], ['amber', '#f59e0b'], ['rose', '#f43f5e'], ['tea', '#8cae78'], ['sky', '#38bdf8'], ['solar', '#b58900']]
-          .map(
-            ([id, color]) => `<button class="accent-dot ${s.appearance.accent === id ? 'active' : ''}" data-accent-choice="${id}" style="--dot:${color}" title="${({tea:'茶绿',sky:'晴空',solar:'日晷 · Solarized',blue:'蓝色',violet:'紫罗兰',emerald:'翡翠',amber:'琥珀',rose:'玫瑰'})[id]}"></button>`
-          )
-          .join('')}
-      </div></div>
       ${group('界面')}
       <div class="setting-card">
         ${selectRow('general.language', '界面语言', '切换后立即生效；文档内容、模板与 AI 提示词不受影响', [['zh-CN', '简体中文'], ['en', 'English'], ['ja', '日本語']])}
-        ${selectRow('appearance.uiScale', '界面缩放', '', [['90', '90%'], ['100', '100%'], ['110', '110%'], ['125', '125%']])}
+        ${selectRow('appearance.uiScale', '界面缩放', '', [['80', '80%'], ['85', '85%'], ['90', '90%（默认）'], ['95', '95%'], ['100', '100%'], ['110', '110%'], ['125', '125%']])}
         ${switchRow('appearance.compact', '紧凑模式', '压缩工具栏与列表间距，单屏显示更多内容')}
         ${switchRow('appearance.reduceMotion', '减少动效', '关闭大部分过渡与动画')}
       </div>
@@ -557,22 +541,6 @@ export function createSettingsUI() {
       card.addEventListener('click', () => {
         ctx.app.setTheme(card.dataset.themeChoice);
         for (const c of $$('[data-theme-choice]', body)) c.classList.toggle('active', c === card);
-      });
-    }
-    for (const block of $$('[data-ef-accent-choice]', body)) {
-      block.addEventListener('click', async () => {
-        await set('appearance.endfieldColor', block.dataset.efAccentChoice);
-        const current = efAccent(ctx.state.settings);
-        for (const b of $$('[data-ef-accent-choice]', body)) {
-          b.classList.toggle('active', b.dataset.efAccentChoice === current);
-          b.setAttribute('aria-pressed', String(b.dataset.efAccentChoice === current));
-        }
-      });
-    }
-    for (const dot of $$('[data-accent-choice]', body)) {
-      dot.addEventListener('click', () => {
-        ctx.app.setAccent(dot.dataset.accentChoice);
-        for (const d of $$('[data-accent-choice]', body)) d.classList.toggle('active', d === dot);
       });
     }
 
@@ -823,9 +791,9 @@ export function createSettingsUI() {
   }
 
   async function set(path, value) {
-    if (path === 'appearance.uiStyle' || path === 'appearance.endfieldColor') {
+    if (path === 'appearance.uiStyle') {
       const key = path.split('.').pop();
-      const previous = ctx.state.settings.appearance[key] || (key === 'uiStyle' ? 'studio' : 'yellow');
+      const previous = ctx.state.settings.appearance[key] || 'claude';
       try {
         await ctx.api.settings.set(path, value);
         ctx.state.settings.appearance[key] = value;

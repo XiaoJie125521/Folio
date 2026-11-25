@@ -1,5 +1,6 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.main';
-import { endfieldEditorChrome } from './endfield-editor.js';
+import { claudeEditorColors, claudeSyntax } from './claude-editor.js';
+import { appleEditorColors, appleSyntax } from './apple-editor.js';
 function cssVar(name, fallback) {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return v || fallback;
@@ -7,21 +8,11 @@ function cssVar(name, fallback) {
 
 export function defineThemes() {
   const accent = cssVar('--accent', '#8b7cf8');
-  const chrome = endfieldEditorChrome();
+  const claude = claudeEditorColors();
+  const apple = claude ? null : appleEditorColors();
   const defineTheme = (name, theme) => {
-    if (chrome) {
-      const automatic = name === 'texora-light' || name === 'texora-dark';
-      theme = { ...theme, colors: { ...theme.colors, ...chrome.colors,
-        'editorCursor.foreground': theme.base === 'vs-dark' ? cssVar('--ef-signal') : '#161616',
-        ...(automatic ? {
-          'editor.background': chrome.panel, 'editor.foreground': chrome.ink,
-          'editorGutter.background': chrome.panel, 'editorStickyScroll.background': chrome.panel,
-          'editorLineNumber.foreground': chrome.muted, 'editorLineNumber.activeForeground': chrome.ink,
-          'editor.lineHighlightBackground': chrome.inset,
-          'editorIndentGuide.background1': chrome.border, 'editorIndentGuide.activeBackground1': chrome.muted
-        } : {})
-      } };
-    }
+    if (claude && (name === 'texora-light' || name === 'texora-dark')) theme = { ...theme, rules: claudeSyntax(theme.base === 'vs-dark'), colors: { ...theme.colors, ...claude } };
+    else if (apple && (name === 'texora-light' || name === 'texora-dark')) theme = { ...theme, rules: appleSyntax(theme.base === 'vs-dark'), colors: { ...theme.colors, ...apple } };
     monaco.editor.defineTheme(name, theme);
   };
   defineTheme('texora-dark', {

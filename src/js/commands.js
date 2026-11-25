@@ -34,6 +34,7 @@ export function createCommands() {
   /* ------------------------------------------------------------- projects */
   register({ id: 'project.open', title: '打开项目文件夹', group: '项目', icon: 'folder', keys: 'Ctrl+O', run: () => ctx.app.openProject() });
   register({ id: 'project.new', title: '新建文档 / 项目向导', group: '项目', icon: 'plus', keys: 'Ctrl+N', run: () => ctx.dialogs.openNewProject() });
+  register({ id: 'project.vaults', title: '管理项目（切换 / 新建 / 打开文件夹）', group: '项目', icon: 'folder-open', run: () => ctx.vaults?.openManager() });
   register({ id: 'project.close', title: '关闭当前项目', group: '项目', icon: 'close', run: () => ctx.app.closeProject() });
   register({ id: 'project.refreshRoot', title: '重新识别主文档', group: '项目', icon: 'target', run: () => ctx.app.refreshRootFile() });
   register({ id: 'templates.open', title: '模板中心', group: '项目', icon: 'layers', run: () => ctx.dialogs.openTemplates() });
@@ -68,6 +69,7 @@ export function createCommands() {
 
   /* ----------------------------------------------------------------- view */
   register({ id: 'view.toggleSidebar', title: '折叠 / 展开侧边栏', group: '视图', icon: 'panel-left', keys: 'Ctrl+Alt+1', run: () => ctx.app.toggleSidebar() });
+  register({ id: 'view.toggleRibbon', title: '显示 / 隐藏格式工具栏', group: '视图', icon: 'type', run: () => ctx.app.toggleRibbon() });
   register({ id: 'view.togglePreview', title: '折叠 / 展开 PDF 预览', group: '视图', icon: 'panel-right', keys: 'Ctrl+Alt+2', run: () => ctx.app.togglePreview() });
   register({ id: 'view.toggleWordWrap', title: '切换自动换行', group: '视图', icon: 'wrap', keys: 'Alt+Z', run: () => ctx.app.toggleWordWrap() });
   register({ id: 'view.livePreview', title: '开关自动编译', group: '视图', icon: 'eye', run: () => ctx.app.toggleLivePreview() });

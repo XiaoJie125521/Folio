@@ -168,7 +168,7 @@ class ProjectService extends EventEmitter {
       this.watcher = fs.watch(this.root, { recursive: true, persistent: false }, (_ev, filename) => {
         if (!filename) return;
         const name = String(filename);
-        if (/(^|[\\/])(\.git|node_modules|\.latex_cache|\.build|dist|release)([\\/]|$)/.test(name)) return;
+        if (/(^|[\\/])(\.git|\.texora|node_modules|\.latex_cache|\.build|dist|release)([\\/]|$)/.test(name)) return;
         clearTimeout(this._pending);
         this._pending = setTimeout(() => {
           this.emit('changed', { file: path.join(this.root, name) });
@@ -214,9 +214,7 @@ class ProjectService extends EventEmitter {
     });
     for (const e of entries) {
       if (IGNORED_DIRS.has(e.name)) continue;
-      if (e.name.startsWith('.') && !['.latexmkrc', '.gitignore'].includes(e.name)) {
-        if (e.isDirectory()) continue;
-      }
+      if (e.name.startsWith('.') && !['.latexmkrc', '.gitignore'].includes(e.name)) continue;
       const full = path.join(target, e.name);
       if (e.isDirectory()) {
         nodes.push({
@@ -224,14 +222,17 @@ class ProjectService extends EventEmitter {
           name: e.name,
           path: full,
           expanded: depth < 1,
-          children: depth < 4 ? await this.tree(full, depth + 1) : []
+          children: depth < 12 ? await this.tree(full, depth + 1) : []
         });
       } else {
         let size = 0;
+        let mtime = 0;
         try {
-          size = (await fsp.stat(full)).size;
+          const st = await fsp.stat(full);
+          size = st.size;
+          mtime = st.mtimeMs;
         } catch {}
-        nodes.push({ type: 'file', name: e.name, path: full, size, ext: path.extname(e.name).toLowerCase() });
+        nodes.push({ type: 'file', name: e.name, path: full, size, mtime, ext: path.extname(e.name).toLowerCase() });
       }
     }
     return nodes;
@@ -277,6 +278,8 @@ class ProjectService extends EventEmitter {
   async rename(from, to) {
     const src = path.isAbsolute(from) ? from : this.safePath(from);
     const dst = childPath(path.dirname(src), to);
+    // fs.rename silently replaces an existing file; refuse unless it is a case-only rename of the same entry.
+    if (fs.existsSync(dst) && path.resolve(dst).toLowerCase() !== path.resolve(src).toLowerCase()) throw new Error('已存在同名文件或文件夹');
     await fsp.rename(src, dst);
     return dst;
   }

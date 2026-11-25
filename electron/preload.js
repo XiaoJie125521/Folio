@@ -12,14 +12,8 @@ function applyBootAppearance() {
   const theme = params.get('bootTheme');
   if (!style && !theme) return true;
   if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
-  if (style === 'endfield' || style === 'studio') {
-    root.dataset.style = style;
-    root.dataset.efVariant = 'standard';
-    const efAccent = params.get('bootEfAccent');
-    if (efAccent) root.dataset.efAccent = efAccent;
-    if (style === 'endfield') root.removeAttribute('data-accent');
-    else if (params.get('bootAccent')) root.setAttribute('data-accent', params.get('bootAccent'));
-  }
+  if (style === 'claude' || style === 'apple') root.dataset.style = style;
+  if (params.get('bootVibrancy') === '1') root.setAttribute('data-vibrancy', '');
   if (params.get('bootCompact') === '1') root.setAttribute('data-compact', '');
   if (params.get('bootReduceMotion') === '1') root.setAttribute('data-reduce-motion', '1');
   return true;
@@ -56,6 +50,10 @@ const api = {
     list: () => invoke('agent:list'), models:(id,refresh) => invoke('agent:models',id,refresh), environment: () => invoke('agent:environment'), loginCode:code => invoke('agent:login-code',code), status:id => invoke('agent:status',id), history:id => invoke('agent:history',id),
     start:(id,kind,request) => invoke('agent:start',id,kind,request), stop:() => invoke('agent:stop'),
     onEvent: cb => on('agent:event',cb)
+  },
+  annotations: {
+    load: req => invoke('annotations:load', req),
+    save: req => invoke('annotations:save', req)
   },
   pdf: {
     open: file => invoke('pdf:open', file),
@@ -116,6 +114,7 @@ const api = {
     close: () => invoke('window:close'),
     isMaximized: () => invoke('window:isMaximized'),
     setZoom: (factor) => invoke('window:setZoom', factor),
+    look: (req) => invoke('window:look', req),
     onState: (cb) => on('window:state', cb)
   },
 
@@ -128,12 +127,15 @@ const api = {
     onChange: (cb) => on('settings:changed', cb)
   },
 
+  system: {
+    onAccent: (cb) => on('system:accent', cb)
+  },
   theme: {
     native: (dark) => invoke('theme:native', dark)
   },
 
   dialog: {
-    openFolder: () => invoke('dialog:openFolder'),
+    openFolder: (opts) => invoke('dialog:openFolder', opts || {}),
     openFiles: (opts) => invoke('dialog:openFiles', opts),
     saveFile: (opts) => invoke('dialog:saveFile', opts),
     message: (opts) => invoke('dialog:message', opts)
@@ -204,6 +206,10 @@ const api = {
 
   lookup: {
     doi: (id) => invoke('lookup:doi', id)
+  },
+
+  notes: {
+    scan: () => invoke('notes:scan')
   },
 
   search: {

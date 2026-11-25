@@ -5,7 +5,7 @@
  * TeX toolchain, keeps settings/history/state and supports screenshot capture
  * for automated visual verification.
  */
-const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog: electronDialog, clipboard, Menu, nativeTheme, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog: electronDialog, clipboard, Menu, nativeTheme, safeStorage, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const fsp = fs.promises;
 const path = require('node:path');
@@ -24,11 +24,13 @@ const { OverleafSession } = require('./lib/overleaf-session');
 const { OverleafLiveManager } = require('./lib/overleaf-live');
 const { GitService, findGit } = require('./lib/git');
 const { searchProject, replaceProject } = require('./lib/search');
+const { scanVault } = require('./lib/notes');
 const { checkForUpdates } = require('./lib/updater');
 const PKG = require('../package.json');
 const {launchTargets,resolveOpenTarget}=require('./lib/open-target');
 
 const { registerProtocols } = require('./lib/protocols');
+const pdfAnnotations = require('./lib/pdf-annotations');
 const i18n = require('./lib/i18n');
 // Electron's own modules are left untouched; dialogs and menus go through these translating wrappers.
 const dialog = i18n.wrapDialog(electronDialog);
@@ -163,17 +165,12 @@ function createWindow() {
     : { width: saved?.width || 1480, height: saved?.height || 920, x: saved?.x, y: saved?.y };
 
   const appearance = store.get('appearance') || {};
-  const initialStyle = appearance.uiStyle === 'endfield' ? 'endfield' : 'studio';
+  const initialStyle = uiStyleOf(appearance);
   const rawTheme = (capture.enabled && capture.theme) || appearance.theme || 'dark';
   const initialTheme = rawTheme === 'system'
     ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
     : (rawTheme === 'light' ? 'light' : 'dark');
-  const rawEfAccent = appearance.endfieldColor === 'cyan' ? 'ice' : appearance.endfieldColor;
-  const initialEfAccent = ['yellow', 'lime', 'ice', 'amber'].includes(rawEfAccent) ? rawEfAccent : 'yellow';
-  const initialAccent = appearance.accent || 'blue';
-  const initialBg = initialStyle === 'endfield'
-    ? (initialTheme === 'light' ? '#f4f4f2' : '#191919')
-    : (initialTheme === 'light' ? '#f4f5f8' : '#0d0f16');
+  const initialBg = windowBackground(initialStyle, initialTheme);
 
   win = new BrowserWindow({
     ...bounds,
@@ -182,7 +179,8 @@ function createWindow() {
     show: false,
     frame: isMac,
     ...(isMac && { titleBarStyle: 'hiddenInset' }),
-    backgroundColor: initialBg,
+    ...(isMac && initialStyle === 'apple' && { vibrancy: 'sidebar', visualEffectState: 'followWindow' }),
+    backgroundColor: isMac && initialStyle === 'apple' ? '#00000000' : initialBg,
     title: 'TeXora',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
@@ -199,8 +197,8 @@ function createWindow() {
   const query = new URLSearchParams();
   query.set('bootStyle', initialStyle);
   query.set('bootTheme', initialTheme);
-  query.set('bootEfAccent', initialEfAccent);
-  query.set('bootAccent', initialAccent);
+  if (isMac && initialStyle === 'apple') query.set('bootVibrancy', '1');
+  watchSystemAccent();
   if (appearance.compact) query.set('bootCompact', '1');
   if (appearance.reduceMotion) query.set('bootReduceMotion', '1');
   if (capture.enabled) {
@@ -406,16 +404,12 @@ function openPdfPopoutWindow(payload = {}) {
 
   const saved = store.get('ui.pdfPopoutWindow', null);
   const appearance = store.get('appearance') || {};
-  const style = appearance.uiStyle === 'endfield' ? 'endfield' : 'studio';
+  const style = uiStyleOf(appearance);
   const rawTheme = appearance.theme || 'dark';
   const theme = rawTheme === 'system'
     ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
     : (rawTheme === 'light' ? 'light' : 'dark');
-  const rawEfAccent = appearance.endfieldColor === 'cyan' ? 'ice' : appearance.endfieldColor;
-  const efAccent = ['yellow', 'lime', 'ice', 'amber'].includes(rawEfAccent) ? rawEfAccent : 'yellow';
-  const bg = style === 'endfield'
-    ? (theme === 'light' ? '#f4f4f2' : '#191919')
-    : (theme === 'light' ? '#f4f5f8' : '#0d0f16');
+  const bg = windowBackground(style, theme);
 
   pdfPopoutWin = new BrowserWindow({
     width: saved?.width || 880,
@@ -443,9 +437,7 @@ function openPdfPopoutWindow(payload = {}) {
   const query = new URLSearchParams({
     pdfPopout: '1',
     bootStyle: style,
-    bootTheme: theme,
-    bootEfAccent: efAccent,
-    bootAccent: appearance.accent || 'blue'
+    bootTheme: theme
   });
   if (appearance.compact) query.set('bootCompact', '1');
   if (appearance.reduceMotion) query.set('bootReduceMotion', '1');
@@ -649,14 +641,67 @@ handle('settings:reset', async (section) => {
   return store.all();
 });
 handle('settings:defaults', async () => require('./lib/store').DEFAULT_SETTINGS);
+/** The saved interface style; anything unknown falls back to the default (Claude). */
+function uiStyleOf(appearance) {
+  return appearance?.uiStyle === 'apple' ? 'apple' : 'claude';
+}
+
+/** Window colour shown before the page paints, matched to each style's frame. */
+function windowBackground(style, theme) {
+  const light = theme === 'light';
+  if (style === 'apple') return light ? '#ececec' : '#2b2b2d';
+  return light ? '#f5f4ed' : '#1f1e1d';
+}
+
+/** macOS accent colour from System Settings as #rrggbb, or null elsewhere. */
+function systemAccent() {
+  if (!isMac) return null;
+  try {
+    const raw = String(systemPreferences.getAccentColor() || '');
+    return /^[0-9a-f]{6}/i.test(raw) ? '#' + raw.slice(0, 6).toLowerCase() : null;
+  } catch { return null; }
+}
+
+let accentWatched = false;
+function watchSystemAccent() {
+  if (!isMac || accentWatched) return;
+  accentWatched = true;
+  try {
+    systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () => {
+      if (win && !win.isDestroyed()) win.webContents.send('system:accent', systemAccent());
+    });
+  } catch {}
+}
+
+/** Apple style on macOS: sidebar vibrancy behind a transparent page; otherwise an opaque window. */
+function applyWindowLook(target, style, theme) {
+  if (!target || target.isDestroyed()) return false;
+  const vibrant = isMac && style === 'apple';
+  try {
+    if (isMac) target.setVibrancy(vibrant ? 'sidebar' : null);
+    target.setBackgroundColor(vibrant ? '#00000000' : windowBackground(style, theme));
+  } catch { return false; }
+  return vibrant;
+}
+
+handle('window:look', async (req) => {
+  const style = uiStyleOf({ uiStyle: req?.style });
+  const theme = req?.theme === 'light' ? 'light' : 'dark';
+  return { vibrancy: applyWindowLook(win, style, theme), accent: style === 'apple' ? systemAccent() : null };
+});
+
 handle('theme:native', async (shouldUseDark) => {
   nativeTheme.themeSource = shouldUseDark ? 'dark' : 'light';
   return { ok: true };
 });
 
 // --------------------------------------------------------------------- dialog
-handle('dialog:openFolder', async () => {
-  const res = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: '打开项目文件夹' });
+handle('dialog:openFolder', async (opts = {}) => {
+  const res = await dialog.showOpenDialog(win, {
+    properties: ['openDirectory', 'createDirectory'],
+    title: String(opts?.title || '打开项目文件夹'),
+    buttonLabel: opts?.buttonLabel ? String(opts.buttonLabel) : undefined
+  });
   return { ok: !res.canceled, path: res.filePaths[0] || '' };
 });
 handle('dialog:openFiles', async (opts = {}) => {
@@ -751,6 +796,10 @@ handle('pdf:open',async file=>{
   }
   return {ok:true,pdf:path.resolve(file),at:stat.mtimeMs,size:stat.size,syncable};
 });
+// PDF reader highlights (see lib/pdf-annotations.js for where they are stored).
+const annotationTarget = (req = {}) => ({ pdf: String(req.pdf || ''), fingerprint: req.fingerprint, projectRoot: project.root || '', userData: USER_DATA });
+handle('annotations:load', async (req) => ({ ok: true, ...(await pdfAnnotations.load(annotationTarget(req))) }));
+handle('annotations:save', async (req) => ({ ok: true, ...(await pdfAnnotations.save(annotationTarget(req), req?.data)) }));
 handle('fs:write', async (file, text) => {
   const res = await project.write(file, text);
   return { ok: true, ...res };
@@ -930,6 +979,7 @@ handle('lookup:doi', async (rawId) => {
 
 // -------------------------------------------------------------------- search
 handle('search:project', async (options) => searchProject(project.root, options || {}));
+handle('notes:scan', async () => scanVault(project.root));
 handle('search:replace', async (options) => replaceProject(project.root, options || {}));
 
 // ------------------------------------------------------------------- history

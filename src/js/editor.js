@@ -173,6 +173,14 @@ function registerLanguages() {
     tokenizer: {
       root: [
         [/^#{1,6}\s.*$/, 'keyword'],
+        [/%%.*?%%/, 'comment'],
+        [/!?\[\[[^\]]*\]\]/, 'type'],
+        [/^\s*>\s*\[![\w-]+\][+-]?.*$/, 'keyword.control'],
+        [/\$\$[^$]*\$\$/, 'string.math'],
+        [/\$(?=\S)[^$\n]*?\S\$/, 'string.math'],
+        [/==[^=]+==/, 'emphasis'],
+        [/(^|\s)#[^\s#,.;:!?()\[\]{}]+/, 'variable'],
+        [/^\s*[-*+]\s\[[ xX/-]\]\s/, 'keyword'],
         [/\*\*[^*]+\*\*/, 'strong'],
         [/\*[^*]+\*/, 'emphasis'],
         [/`[^`]+`/, 'string'],
@@ -1075,8 +1083,8 @@ export class EditorController {
 
   editorOptions() {
     const ed = ctx.state.settings?.editor || {};
-    const fontSize = Number(ed.fontSize) || 14.5;
-    const ratio = Number(ed.lineHeight) || 1.72;
+    const fontSize = Number(ed.fontSize) || 14;
+    const ratio = Number(ed.lineHeight) || 1.6;
     const family = ed.editorFont || 'Cascadia Code';
     return {
       fontFamily: `"${family}", "Cascadia Code", "JetBrains Mono", Consolas, monospace`,
@@ -1534,6 +1542,10 @@ export class EditorController {
     }
     // ctrl/cmd + click on ref/cite
     if ((e.event.ctrlKey || e.event.metaKey) && e.target.position) {
+      if (this.model.getLanguageId() === 'markdown') {
+        if (ctx.vault?.openLinkAt(this.model, e.target.position)) e.event.preventDefault();
+        return;
+      }
       const line = this.model.getLineContent(e.target.position.lineNumber);
       const ref = line.match(/\\(?:ref|eqref|autoref|cref|Cref|pageref)\{([^}]+)\}/);
       const cite = line.match(/\\(?:cite[a-zA-Z]*|parencite|textcite|autocite)\*?(?:\[[^\]]*\]\s*){0,2}\{([^}]+)\}/);

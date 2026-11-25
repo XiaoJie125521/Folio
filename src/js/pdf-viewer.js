@@ -83,7 +83,7 @@ function queuePaint(view,el,pdf,token){
           else if(annotation.dest){const dest=typeof annotation.dest==='string'?await view.pdfDocument.getDestination(annotation.dest):annotation.dest;if(!dest||!current())return;const index=typeof dest[0]==='number'?dest[0]:await view.pdfDocument.getPageIndex(dest[0]);view.scrollToPage(index+1);}
         };link.ondblclick=e=>e.stopPropagation();el.append(link);
       }
-      if(current()){el._paintedWidth=width;el.dataset.rendered='true';}
+      if(current()){el._paintedWidth=width;el.dataset.rendered='true';view.onPagePainted?.(el);}
     }catch(error){if(current()&&error.name!=='RenderingCancelledException'&&error.name!=='AbortException'){el.dataset.error=error.message;view.updateDocumentStatus('页面渲染失败：'+error.message);}}
   });
 }

@@ -24,7 +24,10 @@ import { createSettingsUI } from './js/settings-ui.js';
 import { createAI } from './js/ai.js';
 import { parseBib } from './js/bib.js';
 import { beautify, normalizePunctuation, applyDisplayStyle, splitLines, ENVIRONMENTS } from './js/latex.js';
-import { renderMarkdown } from './js/markdown.js';
+import { NoteVault } from './js/notes.js';
+import { openVaultMenu, openVaultManager } from './js/vaults.js';
+import { ReaderManager } from './js/reader.js';
+import { normalizeAccent, accentInk } from './js/apple-look.js';
 import {
   $, $$, el, icon, escapeHtml, toast, joinPath, baseName, extOf, relPath, isPathInside, debounce, clamp, textStats, formatBytes, copyText, openMenu, openPopover, fileIcon } from './js/util.js';
 
@@ -82,6 +85,7 @@ async function bootPdfPopout() {
   for (const btn of $$('#previewPane [data-cmd]')) {
     btn.addEventListener('click', () => ctx.cmd(btn.dataset.cmd));
   }
+  wirePdfMoreMenu();
   window.addEventListener('resize', () => ctx.preview.relayout());
 
   const initial = await api.pdf.popoutState?.().catch(() => null);
@@ -107,13 +111,20 @@ async function boot() {
   ctx.editor.init($('#editorHost'));
   ctx.preview = new PreviewController();
   ctx.preview.init();
+  ctx.vault = new NoteVault();
+  ctx.vaults = { openMenu: openVaultMenu, openManager: openVaultManager };
+  api.system?.onAccent?.((raw) => { if (document.documentElement.dataset.style === 'apple') setAppleAccent(raw); });
+  ctx.readers = new ReaderManager();
+  ctx.readers.init($('#readerHost'));
   ctx.sidebar = new Sidebar();
   ctx.sidebar.init();
+  ctx.vault.init();
   ctx.dialogs = createDialogs();
   ctx.settingsUI = createSettingsUI();
   ctx.commands = createCommands();
   ctx.ribbon = createRibbon();
   ctx.ribbon.init();
+  wirePdfMoreMenu();
   initTooltips();
   ctx.ai = createAI();
 
@@ -183,14 +194,6 @@ async function boot() {
   if(info.initialFile)await openDocument(info.initialFile,{silent:true});
   for(const target of await api.takeOpenTargets())await openTarget(target);
   api.ready();
-  if (info.settings.appearance.uiStyle !== 'endfield' && !info.capture?.enabled) {
-    toast({title:'推荐使用 Endfield 主题风格', timeout:10000, onClick:() => {
-      ctx.settingsUI.open('appearance');
-      const control = document.querySelector('[data-setting="appearance.uiStyle"]');
-      control?.scrollIntoView({block:'center'});
-      control?.focus();
-    }});
-  }
   setTimeout(() => {
     const g = ctx.state.settings?.general || {};
     if (g.autoCheckUpdates !== false && Date.now() - Number(g.lastUpdateCheck || 0) > 24 * 3600 * 1000) {
@@ -200,6 +203,57 @@ async function boot() {
   requestAnimationFrame(() => document.body.classList.add('ready'));
 }
 
+/**
+ * Less-used PDF actions live in one "更多" menu. The original buttons stay in the DOM (hidden) so the
+ * preview controller can keep toggling their state classes; the menu reads that state when it opens.
+ * Used by both the main window and the pop-out PDF window (where the pop-out entry is skipped).
+ */
+function wirePdfMoreMenu() {
+  $('#pvMoreBtn')?.addEventListener('click', (e) => {
+    const items = [];
+    let sep = false;
+    for (const btn of $$('#previewPane .pv-overflow [data-cmd]')) {
+      sep ||= btn.hasAttribute('data-menu-sep');
+      if (ctx.state.isPdfPopout && btn.id === 'popoutPdfBtn') continue;
+      if (sep && items.length) items.push({ separator: true });
+      sep = false;
+      items.push({
+        label: btn.getAttribute('aria-label') || btn.dataset.tip || btn.dataset.cmd,
+        icon: btn.querySelector('use')?.getAttribute('href')?.replace('#i-', '') || '',
+        checked: btn.classList.contains('active'),
+        disabled: btn.disabled,
+        onClick: () => ctx.cmd(btn.dataset.cmd)
+      });
+    }
+    openMenu(e.currentTarget, items, { minWidth: 230 });
+  });
+}
+
+/** The formatting toolbar is off by default; its title-bar button turns it on and the choice is saved. */
+function syncRibbon() {
+  const shown = ctx.state.settings?.ui?.ribbon === 'show';
+  $('#app')?.classList.toggle('ribbon-hidden', !shown);
+  const btn = $('#ribbonToggleBtn');
+  if (btn) {
+    const label = shown ? '隐藏格式工具栏' : '显示格式工具栏';
+    btn.classList.toggle('active', shown);
+    btn.setAttribute('aria-pressed', String(shown));
+    btn.setAttribute('aria-label', label);
+    if (btn.dataset.tip) btn.dataset.tip = label;
+    else btn.title = label;
+  }
+}
+
+function toggleRibbon() {
+  const s = ctx.state.settings;
+  if (!s) return;
+  const next = s.ui?.ribbon === 'show' ? 'hide' : 'show';
+  s.ui = { ...(s.ui || {}), ribbon: next };
+  syncRibbon();
+  scheduleWorkspaceLayout();
+  api.settings.set('ui.ribbon', next);
+}
+
 function resolveTheme(pref) {
   if (pref === 'system') {
     return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
@@ -207,22 +261,45 @@ function resolveTheme(pref) {
   return pref === 'light' ? 'light' : 'dark';
 }
 
+/**
+ * Apple style on macOS: the main process turns on window vibrancy and reports the system accent.
+ * Other styles (and the PDF pop-out) get an opaque window and no accent override.
+ */
+function syncWindowLook(style, theme) {
+  const root = document.documentElement;
+  if (new URLSearchParams(window.location.search).get('pdfPopout') === '1') return;
+  Promise.resolve(api.window.look?.({ style, theme })).then((look) => {
+    if (root.dataset.style !== style) return; // a later switch already ran
+    root.toggleAttribute('data-vibrancy', Boolean(look?.vibrancy));
+    setAppleAccent(style === 'apple' ? look?.accent : null);
+  }).catch(() => {});
+}
+
+function setAppleAccent(raw) {
+  const root = document.documentElement;
+  const hex = normalizeAccent(raw);
+  const before = root.style.getPropertyValue('--apple-accent');
+  if (hex) {
+    root.style.setProperty('--apple-accent', hex);
+    root.style.setProperty('--apple-accent-ink', accentInk(hex));
+  } else {
+    root.style.removeProperty('--apple-accent');
+    root.style.removeProperty('--apple-accent-ink');
+  }
+  // the editor cursor follows the accent
+  if ((hex || '') !== before.trim()) ctx.editor?.applySettings();
+}
+
 function applyAppearance({ initial = false } = {}) {
   const s = ctx.state.settings;
   const theme = resolveTheme(s.appearance.theme);
   ctx.state.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
-  document.documentElement.dataset.style = s.appearance.uiStyle === 'endfield' ? 'endfield' : 'studio';
-  document.documentElement.dataset.efVariant = 'standard';
-  // 2.0.1 stored 'cyan'; its nearest accent in the current set is ice.
-  const efAccent = s.appearance.endfieldColor === 'cyan' ? 'ice' : s.appearance.endfieldColor;
-  document.documentElement.dataset.efAccent = ['yellow', 'lime', 'ice', 'amber'].includes(efAccent) ? efAccent : 'yellow';
-  // Studio presets include whole palettes; preserve the saved choice outside
-  // Endfield's cascade, then restore it when switching back to Studio.
-  if (s.appearance.uiStyle === 'endfield') document.documentElement.removeAttribute('data-accent');
-  else document.documentElement.setAttribute('data-accent', s.appearance.accent || 'blue');
+  const uiStyle = s.appearance.uiStyle === 'apple' ? 'apple' : 'claude';
+  document.documentElement.dataset.style = uiStyle;
   document.documentElement.toggleAttribute('data-compact', !!s.appearance.compact);
   document.documentElement.setAttribute('data-reduce-motion', s.appearance.reduceMotion ? '1' : '0');
+  syncRibbon();
   scheduleWorkspaceLayout();
   let custom = document.getElementById('texora-custom-css');
   if (!custom) {
@@ -232,8 +309,9 @@ function applyAppearance({ initial = false } = {}) {
   }
   custom.textContent = s.appearance.customCss || '';
   api.theme.native(theme === 'dark');
-  if (initial) api.window.setZoom?.((s.appearance.uiScale || 100) / 100);
-  else api.window.setZoom?.((s.appearance.uiScale || 100) / 100);
+  syncWindowLook(uiStyle, theme);
+  if (initial) api.window.setZoom?.((s.appearance.uiScale || 90) / 100);
+  else api.window.setZoom?.((s.appearance.uiScale || 90) / 100);
   ctx.editor?.applySettings();
   ctx.preview?.applyInvert();
 }
@@ -266,7 +344,8 @@ function wireTitlebar() {
     const items = [
       { label: '打开文件夹…', icon: 'folder', key: 'Ctrl+O', onClick: () => ctx.cmd('project.open') },
       { label: '新建文档…', icon: 'plus', key: 'Ctrl+N', onClick: () => ctx.cmd('project.new') },
-      { label: '模板中心', icon: 'layers', onClick: () => ctx.cmd('templates.open') }
+      { label: '模板中心', icon: 'layers', onClick: () => ctx.cmd('templates.open') },
+      { label: '管理项目…', icon: 'folder-open', onClick: () => ctx.cmd('project.vaults') }
     ];
     if (recent.length) {
       items.push({ separator: true }, { group: '最近项目' });
@@ -312,6 +391,8 @@ function ensureFindDecor() {
 
 function openFind(replaceMode = false) {
   const bar = findBarEl();
+  const reader = ctx.readers?.get(ctx.state.activePath);
+  if (reader) return reader.openSearch();
   if (!bar) return;
   findState.open = true;
   findState.replace = !!replaceMode;
@@ -889,10 +970,23 @@ async function openTarget(file){
   if(target.file)await openDocument(target.file);
 }
 
-async function openPdf(file){
+async function openPdf(file, opts = {}){
   if(!file){const choice=await api.dialog.openFiles({title:'打开 PDF',filters:[{name:'PDF 文档',extensions:['pdf']}]});if(!choice.ok)return;file=choice.paths[0];}
+  if(isCompiledPdf(file))return showPdfInPreview(file);
+  return openReader(file, opts);
+}
+
+/** The project's own build output (shown in the preview pane, not as a reader tab). */
+function isCompiledPdf(file){
+  const norm=(p)=>String(p||'').replace(/\\/g,'/').toLowerCase();
+  const r=ctx.state.build?.result||{};
+  const rootFile=ctx.state.project?.rootFile;
+  return [r.pdf,r.previewPdf,rootFile?rootFile.replace(/\.(tex|ltx)$/i,'.pdf'):''].some((c)=>c&&norm(c)===norm(file));
+}
+
+async function showPdfInPreview(file){
   const result=await api.pdf.open(file);if(!result.ok)return toast({type:'error',title:'无法打开 PDF',body:result.error});
-  ctx.state.previewMode='pdf';mdMode=false;
+  ctx.state.previewMode='pdf';setMdMode(false);ctx.vault.unmountPane();
   ctx.state.externalPdf=result.pdf;
   $('#previewPane').classList.remove('collapsed');
   await ctx.preview.openPdf(result.pdf,{identity:result.pdf,standalone:!result.syncable,at:result.at});
@@ -1268,7 +1362,7 @@ function renderEmptyRecent(recent) {
     box.innerHTML = '';
     return;
   }
-  box.innerHTML = `<div class="empty-recent-title">最近打开</div>${recent
+  box.innerHTML = `<div class="empty-recent-title"><span>最近打开</span><button class="er-manage" type="button">管理全部项目</button></div>${recent
     .slice(0, 5)
     .map(
       (r) => `<div class="empty-recent-row"><button class="empty-recent-item" data-path="${escapeHtml(r.path)}">${icon('folder')}<span class="er-name">${escapeHtml(r.name || baseName(r.path))}</span><span class="er-path">${escapeHtml(r.path)}</span></button><button class="er-remove" data-remove="${escapeHtml(r.path)}" title="从最近列表中移除" aria-label="从最近列表中移除 ${escapeHtml(r.name || baseName(r.path))}">${icon('close')}</button></div>`
@@ -1279,6 +1373,7 @@ function renderEmptyRecent(recent) {
       await openProject(item.dataset.path);
     });
   }
+  box.querySelector('.er-manage')?.addEventListener('click', () => ctx.cmd('project.vaults'));
   for (const button of $$('.er-remove', box)) {
     button.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -1298,6 +1393,60 @@ async function removeRecentProject(path) {
   toast({ type: 'info', title: '已从最近列表中移除', body: '项目文件不受影响', timeout: 2200 });
 }
 
+/* ------------------------------------------------------------------ readers */
+/** Every open tab, editor documents first, then PDF readers (the order the tab strip shows). */
+function tabPaths() {
+  return [...ctx.state.docs.keys(), ...(ctx.readers?.paths() || [])];
+}
+
+function openReader(path, opts = {}) {
+  if (ctx.state.activePath && ctx.state.activePath !== path && ctx.state.docs.has(ctx.state.activePath)) ctx.editor.saveViewState();
+  if (findState.open) closeFind();
+  ctx.state.activePath = path;
+  setEmptyState(false);
+  $('#app')?.classList.add('reader-active');
+  const reader = ctx.readers.open(path, opts);
+  renderTabs();
+  ctx.sidebar.refreshLive();
+  return reader;
+}
+
+function leaveReader() {
+  if (!ctx.readers?.activePath) return;
+  ctx.readers.hideAll();
+  $('#app')?.classList.remove('reader-active');
+}
+
+function detachEditor() {
+  ctx.editor.editor.setModel(null);
+  ctx.editor.model = null;
+  ctx.editor.activeDoc = null;
+  ctx.editor.blocks = [];
+}
+
+function closeReader(path) {
+  const order = tabPaths();
+  const idx = order.indexOf(path);
+  const wasActive = ctx.state.activePath === path;
+  ctx.readers.close(path);
+  if (wasActive) {
+    $('#app')?.classList.remove('reader-active');
+    ctx.state.activePath = '';
+    const rest = order.filter((p) => p !== path);
+    const next = rest[Math.min(idx, rest.length - 1)];
+    if (next && ctx.readers.has(next)) openReader(next);
+    else if (next && ctx.state.docs.has(next)) void openDocument(next);
+    else { detachEditor(); setEmptyState(true); }
+  }
+  renderTabs();
+  ctx.sidebar.refreshLive();
+}
+
+function activateTab(path) {
+  if (ctx.readers?.has(path)) return openReader(path);
+  return openDocument(path);
+}
+
 /* ---------------------------------------------------------------- documents */
 async function openDocument(path, opts = {}) {
   const generation = previewGeneration;
@@ -1314,7 +1463,7 @@ async function openDocument(path, opts = {}) {
     });
     return;
   }
-  if(/\.pdf$/i.test(path))return openPdf(path);
+  if(/\.pdf$/i.test(path))return openPdf(path, opts);
   if (!/\.(tex|ltx|sty|cls|bib|md|txt|cfg|def|dtx|ins|json|latexmkrc|bst)$/i.test(path) && extOf(path)) {
     if (['png', 'jpg', 'jpeg', 'pdf', 'gif', 'svg', 'webp', 'eps'].includes(extOf(path))) {
       return toast({ type: 'info', title: '二进制文件', body: baseName(path) + ' 无法在编辑器中打开' });
@@ -1378,6 +1527,7 @@ async function openDocument(path, opts = {}) {
   if (ctx.state.activePath && ctx.state.activePath !== path) {
     ctx.editor.saveViewState();
   }
+  leaveReader();
   ctx.state.activePath = path;
   ctx.editor.attach(doc, doc.viewState);
   setEmptyState(false);
@@ -1453,7 +1603,8 @@ async function saveDocumentNow(path, { silent = false } = {}) {
   renderTabs();
   if (!silent) {
     setBuildStatus(ctx.state.build.state, ctx.state.build.state === 'ok' ? '已保存 · 编译成功' : '已保存');
-    if (ctx.state.settings.build.buildOnSave) ctx.cmd('build.run', { background: true });
+    // Saving a Markdown note should not recompile the paper.
+    if (ctx.state.settings.build.buildOnSave && !/\.(md|markdown)$/i.test(path)) ctx.cmd('build.run', { background: true });
   }
   return true;
 }
@@ -1468,6 +1619,7 @@ async function saveAll() {
 }
 
 async function closeDocument(path = ctx.state.activePath) {
+  if (ctx.readers?.has(path)) return closeReader(path);
   const doc = ctx.state.docs.get(path);
   if (!doc) {
     if (!ctx.state.docs.size) return;
@@ -1487,9 +1639,11 @@ async function closeDocument(path = ctx.state.activePath) {
   if (doc.isOverleafLive && doc.docId) {
     void api.overleaf.liveLeaveDoc(doc.docId).catch(() => {});
   }
-  const paths = Array.from(ctx.state.docs.keys());
+  const paths = tabPaths();
   const idx = paths.indexOf(path);
   ctx.state.docs.delete(path);
+  // A reader may be in front while this (hidden) document is still attached to the editor.
+  if (ctx.editor.activeDoc === doc && ctx.state.activePath !== path) detachEditor();
   try {
     doc.model.dispose();
   } catch {}
@@ -1506,17 +1660,17 @@ async function closeDocument(path = ctx.state.activePath) {
       renderBreadcrumbs();
       updateStats();
     } else {
-      ctx.editor.editor.setModel(null);
-      ctx.editor.model = null;
-      ctx.editor.activeDoc = null;
-      ctx.editor.blocks = [];
-      setEmptyState(true);
+      detachEditor();
+      if (next && ctx.readers?.has(next)) openReader(next);
+      else setEmptyState(true);
     }
   }
   renderTabs();
 }
 
 function closeAllDocuments() {
+  ctx.readers?.closeAll();
+  $('#app')?.classList.remove('reader-active');
   for (const timer of autosaveTimers.values()) clearTimeout(timer);
   autosaveTimers.clear();
   for (const [path, doc] of ctx.state.docs) {
@@ -1573,11 +1727,11 @@ function scheduleLivePreview() {
 }
 
 async function cycleTab(delta) {
-  const paths = Array.from(ctx.state.docs.keys());
+  const paths = tabPaths();
   if (paths.length < 2) return;
   const idx = paths.indexOf(ctx.state.activePath);
   const next = paths[(idx + delta + paths.length) % paths.length];
-  await openDocument(next);
+  await activateTab(next);
 }
 
 function markDirty() {
@@ -1591,7 +1745,7 @@ function markDirty() {
 function renderTabs() {
   const tabs = $('#tabs');
   if (!tabs) return;
-  const docs = Array.from(ctx.state.docs.values());
+  const docs = [...ctx.state.docs.values(), ...(ctx.readers?.tabs() || [])];
   if (!docs.length) {
     tabs.innerHTML = '';
     return;
@@ -1599,7 +1753,9 @@ function renderTabs() {
   tabs.innerHTML = docs
     .map((doc) => {
       const active = doc.path === ctx.state.activePath;
-      return `<div class="tab ${active ? 'active' : ''}" data-path="${escapeHtml(doc.path)}" title="${escapeHtml(doc.path)}">
+      const root = ctx.state.project.root;
+      const shownPath = root && isPathInside(doc.path, root) ? relPath(root, doc.path) : doc.path;
+      return `<div class="tab ${active ? 'active' : ''}" data-path="${escapeHtml(doc.path)}" title="${escapeHtml(shownPath)}">
         <svg aria-hidden="true" class="ico t-ico"><use href="#i-${doc.icon || iconForPath(doc.path)}"/></svg>
         <span class="t-name">${escapeHtml(doc.name)}</span>
         ${doc.dirty ? '<span class="t-dirty"></span>' : ''}
@@ -1615,7 +1771,7 @@ function renderTabs() {
         closeDocument(path);
         return;
       }
-      if (path !== ctx.state.activePath) openDocument(path);
+      if (path !== ctx.state.activePath) activateTab(path);
     });
     tab.addEventListener('auxclick', (e) => {
       if (e.button === 1) closeDocument(path);
@@ -1645,7 +1801,7 @@ function iconForPath(path) {
 
 function renderBreadcrumbs() {
   const box = $('#breadcrumbs');
-  if (!box) return;
+  if (!box || box.hidden) return;
   const doc = ctx.state.docs.get(ctx.state.activePath);
   if (!doc) {
     box.innerHTML = '';
@@ -1769,6 +1925,8 @@ async function runBuild(opts = {}) {
     return;
   }
   if (opts.live && !ctx.state.settings.build.livePreview) return;
+  // Automatic builds stay quiet in folders without a LaTeX root document (e.g. a pure notes vault).
+  if ((opts.live || opts.background) && !ctx.state.project.rootFile) return;
   buildPreparing = true;
   try {
     if (!Object.values(ctx.state.texInfo?.engines || {}).some(Boolean)) {
@@ -2072,6 +2230,11 @@ ctx.on('cursor', ({ line, col }) => {
 ctx.on('doc:changed', () => {
   renderTabs();
 });
+// The file panel renamed or moved open files: redraw tab titles and the path bar.
+ctx.on('tabs:refresh', () => {
+  renderTabs();
+  renderBreadcrumbs();
+});
 
 /* --------------------------------------------------------------- appearance */
 function setTheme(mode) {
@@ -2084,12 +2247,6 @@ function setTheme(mode) {
 function toggleTheme() {
   const current = resolveTheme(ctx.state.settings.appearance.theme);
   setTheme(current === 'dark' ? 'light' : 'dark');
-}
-
-function setAccent(accent) {
-  ctx.state.settings.appearance.accent = accent;
-  api.settings.set('appearance.accent', accent);
-  applyAppearance();
 }
 
 function toggleSidebar() {
@@ -2496,19 +2653,25 @@ function closeSettingsIfOpen() {
 }
 
 /* --------------------------------------------------------------- markdown */
+/** The preview pane shows either the PDF or a rendered note; PDF-only controls hide for notes. */
+function setMdMode(on) {
+  mdMode = on;
+  $('#previewPane')?.classList.toggle('md-mode', on);
+}
+
 function showMarkdownPane() {
-  mdMode = true;
+  setMdMode(true);
   const doc = ctx.state.docs.get(ctx.state.activePath);
   const stage = ctx.preview.stage;
   if (!stage || !doc) return;
   ctx.preview.clear();
-  const markdown=document.createElement('div');markdown.className='md-preview md-in-pane';markdown.innerHTML=renderMarkdown(doc.model.getValue());stage.append(markdown);ctx.preview.hidePlaceholder();
-  stage.scrollTop = 0;
+  ctx.vault.mountPane(stage, doc);ctx.preview.hidePlaceholder();
 }
 
 function restorePdfPane() {
   if (!mdMode) return;
-  mdMode = false;
+  setMdMode(false);
+  ctx.vault.unmountPane();
   const pdf=ctx.state.build.result;
   if(pdf?.ok&&pdf.pdf)void ctx.preview.openPdf(pdf.previewPdf||pdf.pdf,{identity:ctx.state.project.rootFile,at:pdf.at});
   else if (lastPages?.length) ctx.preview.render(lastPages, { keepZoom: true });
@@ -2632,8 +2795,11 @@ ctx.app = {
   syncOverleafModeUi,
   openTarget,
   openPdf,
+  openReader,
   closeProject,
   onProjectOpened,
+  renderEmptyRecent,
+  toggleRibbon,
   refreshRootFile: async () => {
     const res = await api.project.refreshRoot();
     if (res.ok && res.rootFile) {
@@ -2732,7 +2898,6 @@ ctx.app = {
   openPdfExternal,
   checkTexEnvironment,
   setTheme,
-  setAccent,
   applyAppearance,
   loadPackages,
   applyAppRefresh: () => {},

@@ -8,21 +8,32 @@ import { $, $$, el, icon, escapeHtml, joinPath, baseName, relPath, fileIcon, ext
 import { contextPolicy } from './ai-context.js';
 import {renderMarkdown} from './markdown.js';
 import { buildStructureIndex, readStructureDocuments, sameSource } from './structure-index.js';
+import { SORT_MODES, treeLabel, sortTreeNodes } from './tree-order.js';
 
 const PANEL_META = {
   files: { title: '文件', en: 'FILES', icon: 'files' },
   outline: { title: '大纲', en: 'OUTLINE', icon: 'outline' },
   math: { title: '数学环境', en: 'MATH', icon: 'functions' },
   labels: { title: '标签与引用', en: 'LABELS', icon: 'tags' },
+  notes: { title: '笔记链接', en: 'LINKS', icon: 'link' },
   search: { title: '全局查找', en: 'SEARCH', icon: 'search' },
   history: { title: '本地历史', en: 'HISTORY', icon: 'history' },
   git: { title: 'Git', en: 'VERSION CONTROL', icon: 'git' },
   ai: { title: 'AI 助手', en: 'ASSISTANT', icon: 'sparkles' }
 };
 
+/* Obsidian-style explorer: indent per tree level, in px. */
+const TREE_BASE = 6;
+const TREE_INDENT = 14;
+const parentDir = (p) => String(p || '').replace(/[\\/][^\\/]+$/, '');
+const isInsideDir = (p, dir) => Boolean(p && dir) && p !== dir && (p.startsWith(dir + '/') || p.startsWith(dir + '\\'));
+
 export class Sidebar {
   constructor() {
     this.expanded = new Set();
+    this.expandedRoot = null;
+    this.renaming = null;
+    this.renderPending = false;
     this.filter = '';
     this.panel = 'files';
     this.searchState = { query: '', caseSensitive: false, wholeWord: false, regex: false, include: '', results: null, busy: false, scope: 'project' };
@@ -44,6 +55,7 @@ export class Sidebar {
     this.panels = {};
     for (const node of $$('.panel', this.body)) this.panels[node.dataset.panel] = node;
 
+    $('#actMoreBtn')?.addEventListener('click', (e) => this.openPanelMenu(e.currentTarget));
     for (const btn of $$('.act-btn[data-panel]')) {
       btn.addEventListener('click', () => {
         if (this.panel === btn.dataset.panel && !$('#sidebar').classList.contains('collapsed')) ctx.cmd('view.toggleSidebar');
@@ -60,7 +72,7 @@ export class Sidebar {
     ctx.api.project.onFsChange(debounce(() => { if (['math','labels'].includes(this.panel)) this.refreshLive(); }, 350));
     ctx.on('doc:changed', () => this.refreshFilesDirty());
     ctx.on('project:changed', () => {
-      this.expanded.clear();
+      this.expandedRoot = null;
       this.structureCache.clear();
       this.mathFilter = 'all';
       this.structureGeneration.math++; this.structureGeneration.labels++;
@@ -92,29 +104,49 @@ export class Sidebar {
 
   syncActivityButtons() {
     const visible = !$('#sidebar').classList.contains('collapsed');
+    let overflowActive = false;
     for (const btn of $$('.act-btn[data-panel]')) {
       const active = visible && btn.dataset.panel === this.panel;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
+      if (active && btn.hasAttribute('data-overflow')) overflowActive = true;
     }
+    $('#actMoreBtn')?.classList.toggle('active', overflowActive);
+  }
+
+  openPanelMenu(anchor) {
+    const visible = !$('#sidebar').classList.contains('collapsed');
+    const items = $$('.act-btn[data-panel][data-overflow]').map((btn) => ({
+      label: btn.getAttribute('aria-label') || PANEL_META[btn.dataset.panel]?.title || btn.dataset.panel,
+      icon: btn.querySelector('use')?.getAttribute('href')?.replace('#i-', '') || '',
+      checked: visible && this.panel === btn.dataset.panel,
+      onClick: () => this.show(btn.dataset.panel)
+    }));
+    openMenu(anchor, items, { align: 'left', minWidth: 190 });
   }
 
   refreshActions() {
     const a = this.actionsEl;
     a.innerHTML = '';
     const mk = (iconName, title, onClick) => {
-      const b = el('button', { class: 'icon-btn sm', title, html: icon(iconName) });
+      const b = el('button', { class: 'icon-btn sm', title, 'aria-label': title, html: icon(iconName) });
       b.addEventListener('click', onClick);
       a.appendChild(b);
       return b;
     };
     switch (this.panel) {
-      case 'files':
-        mk('plus', '新建文件', () => this.newFile());
-        mk('folder', '新建文件夹', () => this.newFolder());
+      case 'files': {
+        const nav = (id, iconName, title, onClick) => { mk(iconName, title, onClick).dataset.nav = id; };
+        nav('note', 'square-pen', '新建笔记', () => void this.newNote());
+        nav('folder', 'folder-plus', '新建文件夹', () => void this.newFolderInline());
+        nav('sort', 'sort', '更改排序方式', (e) => this.openSortMenu(e.currentTarget));
+        nav('reveal', 'target', '定位当前文件', () => this.revealActive());
+        nav('collapse', 'chevrons-down-up', '全部折叠', () => this.toggleCollapseAll());
+        nav('filter', 'search', '筛选文件', () => this.toggleFilter());
         if (ctx.state.overleafLive?.active) mk('upload', '上传文件/图片到 Overleaf', () => this.uploadFile());
-        mk('refresh', '刷新文件树', () => this.refreshFiles());
+        this.syncFileActions();
         break;
+      }
       case 'outline':
         mk('refresh', '重新解析', () => { ctx.editor?.doParse(); ctx.app.refreshOutline?.(); });
         break;
@@ -133,6 +165,9 @@ export class Sidebar {
         break;
       case 'ai':
         mk('sliders', 'AI 设置', () => ctx.cmd('settings.open', 'ai'));
+        break;
+      case 'notes':
+        mk('refresh', '重新索引笔记', () => ctx.vault?.refresh());
         break;
       case 'search':
         mk('refresh', '重新搜索', () => this.runSearch());
@@ -159,6 +194,9 @@ export class Sidebar {
       case 'labels':
         this.renderLabels();
         break;
+      case 'notes':
+        ctx.vault?.renderPanel();
+        break;
       case 'search':
         this.renderSearch();
         break;
@@ -178,19 +216,19 @@ export class Sidebar {
     if (this.panel === 'outline') this.renderOutline();
     else if (this.panel === 'math') this.renderMathPanel();
     else if (this.panel === 'labels') this.renderLabels();
+    else if (this.panel === 'notes') ctx.vault?.renderPanel();
     this.refreshFilesDirty();
   }
 
+  /** Cheap per-row sync (no redraw): unsaved dots and which file is highlighted as open. */
   refreshFilesDirty() {
     for (const row of $$('.tree-row[data-type="file"]')) {
       const path = row.dataset.path;
+      row.classList.toggle('active', path === ctx.state.activePath);
       const dirty = ctx.state.docs.get(path)?.dirty;
-      const nameEl = row.querySelector('.tree-name');
       let dot = row.querySelector('.tree-dirty');
-      if (dirty && !dot) {
-        dot = el('span', { class: 'tree-dirty' });
-        nameEl?.after(dot);
-      } else if (!dirty && dot) dot.remove();
+      if (dirty && !dot) row.appendChild(el('span', { class: 'tree-dirty' }));
+      else if (!dirty && dot) dot.remove();
     }
     this.renderTabsDirty?.();
   }
@@ -199,14 +237,14 @@ export class Sidebar {
   buildFilesPanel() {
     const p = this.panels.files;
     p.innerHTML = `
-      <div class="panel-toolbar">
-        <div class="search-input-wrap" style="flex:1">
+      <div class="nav-filter" hidden>
+        <div class="search-input-wrap">
           ${icon('search')}
-          <input class="input input-sm" id="fileFilter" placeholder="筛选文件…" />
+          <input class="input input-sm" id="fileFilter" placeholder="筛选文件…" spellcheck="false" />
         </div>
       </div>
       <div class="tree" id="treeRoot"></div>
-      <div class="tree-footer" id="treeFooter"></div>`;
+      <div class="vault-bar" id="treeFooter"></div>`;
     const filter = $('#fileFilter', p);
     filter.addEventListener(
       'input',
@@ -215,12 +253,269 @@ export class Sidebar {
         this.renderTree();
       }, 120)
     );
+    filter.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); this.toggleFilter(false); }
+    });
+  }
+
+  /** Header buttons reflect state: filter on/off, and collapse vs expand all. */
+  syncFileActions() {
+    if (this.panel !== 'files') return;
+    const filterBtn = this.actionsEl.querySelector('[data-nav="filter"]');
+    filterBtn?.classList.toggle('on', !this.panels.files.querySelector('.nav-filter').hidden);
+    const collapseBtn = this.actionsEl.querySelector('[data-nav="collapse"]');
+    if (collapseBtn) {
+      const anyOpen = this.allDirs().some((d) => this.expanded.has(d));
+      const label = anyOpen ? '全部折叠' : '全部展开';
+      collapseBtn.innerHTML = icon(anyOpen ? 'chevrons-down-up' : 'chevrons-up-down');
+      collapseBtn.setAttribute('aria-label', label);
+      if (collapseBtn.dataset.tip) collapseBtn.dataset.tip = label;
+      else collapseBtn.title = label;
+    }
+  }
+
+  toggleFilter(force) {
+    const p = this.panels.files;
+    const box = p.querySelector('.nav-filter');
+    const input = p.querySelector('#fileFilter');
+    const show = typeof force === 'boolean' ? force : box.hidden;
+    box.hidden = !show;
+    this.syncFileActions();
+    if (show) input.focus();
+    else if (this.filter || input.value) {
+      input.value = '';
+      this.filter = '';
+      this.renderTree();
+    }
+  }
+
+  get sortMode() {
+    return this._sortMode || ctx.state.settings?.ui?.fileSort || 'name-asc';
+  }
+
+  openSortMenu(anchor) {
+    const items = SORT_MODES.map(([id, label]) => ({
+      label,
+      checked: this.sortMode === id,
+      onClick: () => {
+        this._sortMode = id;
+        ctx.api.settings.set('ui.fileSort', id);
+        this.renderTree();
+      }
+    }));
+    openMenu(anchor, items, { align: 'left', minWidth: 190 });
+  }
+
+  /* expanded folders survive restarts, per project folder */
+  ensureExpanded() {
+    const root = ctx.state.project.root || '';
+    if (this.expandedRoot === root) return;
+    this.expandedRoot = root;
+    this.expanded = new Set();
+    if (!root) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem('texora.tree.expanded:' + root) || '[]');
+      for (const p of saved) if (typeof p === 'string' && isInsideDir(p, root)) this.expanded.add(p);
+    } catch {}
+  }
+
+  saveExpanded() {
+    const root = ctx.state.project.root;
+    if (!root || this.expandedRoot !== root) return;
+    try {
+      localStorage.setItem('texora.tree.expanded:' + root, JSON.stringify([...this.expanded].filter((p) => isInsideDir(p, root)).slice(0, 800)));
+    } catch {}
+  }
+
+  expandDir(dir) {
+    this.ensureExpanded();
+    if (dir && dir !== ctx.state.project.root) this.expanded.add(dir);
+    this.saveExpanded();
+  }
+
+  toggleDir(dir) {
+    this.ensureExpanded();
+    if (this.expanded.has(dir)) this.expanded.delete(dir);
+    else this.expanded.add(dir);
+    this.saveExpanded();
+    this.renderTree();
+  }
+
+  allDirs(list = ctx.state.tree || [], out = []) {
+    for (const node of list) {
+      if (node.type !== 'dir') continue;
+      out.push(node.path);
+      if (node.children?.length) this.allDirs(node.children, out);
+    }
+    return out;
+  }
+
+  toggleCollapseAll() {
+    this.ensureExpanded();
+    const dirs = this.allDirs();
+    if (dirs.some((d) => this.expanded.has(d))) this.expanded.clear();
+    else for (const d of dirs) this.expanded.add(d);
+    this.saveExpanded();
+    this.renderTree();
+  }
+
+  /** Expand every folder above the active file, then scroll it into view. */
+  revealActive() {
+    const file = ctx.state.activePath;
+    const root = ctx.state.project.root;
+    if (!file || !isInsideDir(file, root)) {
+      toast({ type: 'info', title: '当前文件不在项目中', timeout: 1800 });
+      return;
+    }
+    if (this.filter) this.toggleFilter(false);
+    this.ensureExpanded();
+    for (let dir = parentDir(file); isInsideDir(dir, root); dir = parentDir(dir)) this.expanded.add(dir);
+    this.saveExpanded();
+    this.renderTree();
+    const row = this.rowFor(file);
+    if (!row) return;
+    row.scrollIntoView({ block: 'center' });
+    row.classList.remove('flash');
+    void row.offsetWidth;
+    row.classList.add('flash');
+  }
+
+  rowFor(path) {
+    return [...this.panels.files.querySelectorAll('#treeRoot .tree-row')].find((r) => r.dataset.path === path) || null;
+  }
+
+  /** Folder of the active file when it lives in the project, else the project root. */
+  targetFolder() {
+    const root = ctx.state.project.root;
+    const file = ctx.state.activePath;
+    return file && isInsideDir(file, root) ? parentDir(file) : root;
+  }
+
+  childrenOf(dir) {
+    const root = ctx.state.project.root;
+    if (dir === root) return ctx.state.tree || [];
+    const find = (list) => {
+      for (const node of list || []) {
+        if (node.type !== 'dir') continue;
+        if (node.path === dir) return node.children || [];
+        if (isInsideDir(dir, node.path)) return find(node.children);
+      }
+      return null;
+    };
+    return find(ctx.state.tree) || [];
+  }
+
+  uniqueChildName(dir, base, ext = '') {
+    const taken = new Set(this.childrenOf(dir).map((n) => n.name.toLowerCase()));
+    let name = base + ext;
+    for (let i = 1; taken.has(name.toLowerCase()); i++) name = `${base} ${i}${ext}`;
+    return name;
+  }
+
+  /** Obsidian's "new note": an empty 未命名.md next to the current file, opened and ready to rename. */
+  async newNote(dir) {
+    if (!ctx.state.project.root) return ctx.cmd('project.open');
+    const parent = typeof dir === 'string' ? dir : this.targetFolder();
+    const name = this.uniqueChildName(parent, '未命名', '.md');
+    const res = ctx.state.overleafLive?.active
+      ? await ctx.api.overleaf.liveCreateDoc(parent, name)
+      : await ctx.api.fs.createFile(parent, name, '');
+    if (!res?.ok) return toast({ type: 'error', title: '创建失败', body: res?.error || '' });
+    this.expandDir(parent);
+    await this.refreshFiles();
+    if (!res.path) return;
+    await ctx.app.openDocument(res.path);
+    this.startInlineRename(res.path, { focusEditor: true });
+  }
+
+  async newFolderInline(dir) {
+    if (!ctx.state.project.root) return ctx.cmd('project.open');
+    const parent = typeof dir === 'string' ? dir : this.targetFolder();
+    const name = this.uniqueChildName(parent, '未命名文件夹');
+    const res = ctx.state.overleafLive?.active
+      ? await ctx.api.overleaf.liveCreateFolder(parent, name)
+      : await ctx.api.fs.createDir(parent, name);
+    if (!res?.ok) return toast({ type: 'error', title: '创建失败', body: res?.error || '' });
+    this.expandDir(parent);
+    await this.refreshFiles();
+    if (res.path) this.startInlineRename(res.path);
+  }
+
+  /** Rename in place: the name turns into a text field; Enter or leaving it saves, Esc cancels. */
+  startInlineRename(path, { focusEditor = false } = {}) {
+    const row = this.rowFor(path);
+    if (!row || this.renaming) return void this.rename(path, row?.dataset.type || 'file');
+    const type = row.dataset.type;
+    const full = baseName(path);
+    const isNote = type === 'file' && /\.md$/i.test(full);
+    const nameEl = row.querySelector('.tree-name');
+    const input = el('input', { class: 'tree-rename', value: isNote ? full.slice(0, -3) : full, spellcheck: 'false', 'aria-label': '新名称' });
+    this.renaming = path;
+    row.classList.add('renaming');
+    row.draggable = false;
+    for (const extra of row.querySelectorAll('.tree-ext, .tree-tag')) extra.hidden = true;
+    nameEl.replaceWith(input);
+    row.scrollIntoView({ block: 'nearest' });
+    input.focus();
+    const dot = !isNote && type === 'file' ? full.lastIndexOf('.') : -1;
+    if (dot > 0) input.setSelectionRange(0, dot);
+    else input.select();
+    let done = false;
+    const finish = async (commit) => {
+      if (done) return;
+      done = true;
+      let next = input.value.trim();
+      if (isNote && next && !/\.md$/i.test(next)) next += '.md';
+      this.renaming = null;
+      this.renderPending = false;
+      if (commit && next && next !== full) {
+        if (/[\\/:]/.test(next) || next === '.' || next === '..') toast({ type: 'error', title: '名称无效', body: '名称里不能有 / \\ :' });
+        else await this.renameTo(path, type, next);
+      }
+      this.renderTree();
+      if (commit && focusEditor) ctx.editor?.editor?.focus();
+    };
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); void finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); void finish(false); }
+    });
+    input.addEventListener('blur', () => void finish(true));
+    for (const evt of ['click', 'dblclick', 'mousedown', 'contextmenu']) input.addEventListener(evt, (e) => e.stopPropagation());
+  }
+
+  /** Keep open tabs pointing at the right files after a file or folder is renamed or moved. */
+  remapOpenDocs(from, to) {
+    const entries = [...ctx.state.docs.entries()];
+    let changed = false;
+    const next = entries.map(([p, doc]) => {
+      let target = null;
+      if (p === from) target = to;
+      else if (isInsideDir(p, from)) target = to + p.slice(from.length);
+      if (!target) return [p, doc];
+      changed = true;
+      doc.path = target;
+      doc.name = baseName(target);
+      if (ctx.state.activePath === p) ctx.state.activePath = target;
+      return [target, doc];
+    });
+    if (!changed) return;
+    ctx.state.docs.clear();
+    for (const [p, doc] of next) ctx.state.docs.set(p, doc);
+    for (const p of [...this.expanded]) {
+      if (p === from || isInsideDir(p, from)) {
+        this.expanded.delete(p);
+        this.expanded.add(to + p.slice(from.length));
+      }
+    }
+    this.saveExpanded();
   }
 
   async refreshFiles() {
     if (!ctx.state.project.root) {
       this.panels.files.querySelector('#treeRoot').innerHTML = `<div class="empty-hint">尚未打开项目<br/><strong>点击下方按钮选择 LaTeX 项目文件夹</strong><div style="margin-top:12px"><button class="btn btn-sm btn-primary" data-open-project>${icon('folder')} 打开项目</button></div></div>`;
       this.panels.files.querySelector('[data-open-project]')?.addEventListener('click', () => ctx.cmd('project.open'));
+      this.renderVaultBar();
       return;
     }
     if (ctx.state.overleafLive?.active) {
@@ -244,10 +539,14 @@ export class Sidebar {
     const root = this.panels.files.querySelector('#treeRoot');
     if (!root) return;
     if (!ctx.state.project.root) return;
+    // A rename field is open: redraw once it closes so the text being typed isn't thrown away.
+    if (this.renaming) { this.renderPending = true; return; }
+    this.ensureExpanded();
     const nodes = ctx.state.tree || [];
     const html = [];
+    const guide = (k) => `<span class="tree-guide" style="left:${TREE_BASE + k * TREE_INDENT + 7}px"></span>`;
     const walk = (list, depth) => {
-      for (const node of list) {
+      for (const node of sortTreeNodes(list, this.sortMode)) {
         if (this.filter) {
           const matchName = node.name.toLowerCase().includes(this.filter);
           const childMatch = node.children?.some((c) => this.deepMatch(c));
@@ -258,88 +557,99 @@ export class Sidebar {
         const active = !isDir && node.path === ctx.state.activePath;
         const isRoot = !isDir && node.path === ctx.state.project.rootFile;
         const dirty = ctx.state.docs.get(node.path)?.dirty;
-        html.push(`<div class="tree-row ${active ? 'active' : ''}" data-path="${escapeHtml(node.path)}" data-type="${node.type}" draggable="${!isDir}" style="padding-left:${6 + depth * 13}px">
-          ${isDir ? `<span class="twisty">${icon(expanded ? 'chevron-down' : 'chevron-right')}</span>` : '<span class="twisty"></span>'}
-          <svg aria-hidden="true" class="ico file-ico"><use href="#i-${isDir ? 'folder' : fileIcon(node.ext)}"/></svg>
-          <span class="tree-name">${escapeHtml(node.name)}</span>
-          ${isRoot ? '<span class="tree-tag">主文档</span>' : (!isDir && /\.(tex|ltx)$/i.test(node.name) ? '<span class="tree-tag sub">SUB</span>' : '')}
-          ${dirty ? '<span class="tree-dirty"></span>' : ''}
-          <span class="row-actions">
-            <button class="icon-btn" data-row-menu title="更多操作">${icon('more')}</button>
-          </span>
-        </div>`);
+        const label = treeLabel(node);
+        const badge = isRoot ? '<span class="tree-tag" title="主文档">主文档</span>' : label.ext ? `<span class="tree-ext">${escapeHtml(label.ext)}</span>` : '';
+        html.push(`<div class="tree-row ${isDir ? 'is-dir' : 'is-file'}${active ? ' active' : ''}" data-path="${escapeHtml(node.path)}" data-type="${node.type}" draggable="true" title="${escapeHtml(node.name)}" style="padding-left:${TREE_BASE + depth * TREE_INDENT}px">${Array.from({ length: depth }, (_, k) => guide(k)).join('')}<span class="twisty">${isDir ? icon(expanded ? 'chevron-down' : 'chevron-right') : ''}</span><span class="tree-name">${escapeHtml(label.name)}</span>${badge}${dirty ? '<span class="tree-dirty"></span>' : ''}</div>`);
         if (isDir && expanded && node.children?.length) walk(node.children, depth + 1);
       }
     };
     walk(nodes, 0);
-    root.innerHTML = html.join('') || `<div class="empty-hint">没有匹配的文件</div>`;
+    root.innerHTML = html.join('') || `<div class="empty-hint">${this.filter ? '没有匹配的文件' : '文件夹是空的'}</div>`;
 
     for (const row of $$('.tree-row', root)) {
       const path = row.dataset.path;
       const type = row.dataset.type;
-      row.addEventListener('click', (e) => {
-        if (e.target.closest('[data-row-menu]')) return;
-        if (type === 'dir') {
-          if (this.expanded.has(path)) this.expanded.delete(path);
-          else this.expanded.add(path);
-          this.renderTree();
-        } else {
-          ctx.app.openDocument(path);
-        }
+      row.addEventListener('click', () => {
+        if (type === 'dir') this.toggleDir(path);
+        else ctx.app.openDocument(path);
       });
       row.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         this.fileContextMenu(e, path, type);
       });
-      const menuBtn = row.querySelector('[data-row-menu]');
-      if (menuBtn) {
-        menuBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const rect = menuBtn.getBoundingClientRect();
-          this.fileContextMenu({ clientX: rect.left, clientY: rect.bottom, preventDefault() {} }, path, type);
-        });
-      }
-      if (type === 'file') {
-        row.addEventListener('dragstart', (e) => {
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', path);
-          row.classList.add('dragging');
-        });
-        row.addEventListener('dragend', () => row.classList.remove('dragging'));
-      } else {
-        row.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          row.classList.add('drop-target');
-        });
-        row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
-        row.addEventListener('drop', async (e) => {
-          e.preventDefault();
-          row.classList.remove('drop-target');
-          const src = e.dataTransfer.getData('text/plain');
-          if (!src) return;
-          const parent = src.replace(/[\\/][^\\/]+$/, '');
-          if (parent === path) return;
-          const res = ctx.state.overleafLive?.active
-            ? await ctx.api.overleaf.liveMove(src, path)
-            : await ctx.api.fs.moveInto(src, path);
-          if (res.ok) {
-            toast({ type: 'success', title: '已移动文件', body: baseName(src) });
-            if (ctx.state.activePath === src && res.path) ctx.app.openDocument(res.path);
-            this.expanded.add(path);
-            this.refreshFiles();
-            ctx.emit('project:refresh');
-          } else toast({ type: 'error', title: '移动失败', body: res.error });
-        });
-      }
+      row.addEventListener('dragstart', (e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', path);
+        row.classList.add('dragging');
+      });
+      row.addEventListener('dragend', () => row.classList.remove('dragging'));
+      if (type !== 'dir') continue;
+      row.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        row.classList.add('drop-target');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        row.classList.remove('drop-target');
+        void this.moveInto(e.dataTransfer.getData('text/plain'), path);
+      });
     }
-    const footer = this.panels.files.querySelector('#treeFooter');
-    if (footer) {
-      const rootName = ctx.state.project.name || '';
-      footer.innerHTML = rootName
-        ? `<span class="tf-name">${icon('folder')}<span>${escapeHtml(rootName)}</span></span><span class="tf-meta">${ctx.state.tree.length} 项</span>`
-        : '';
+    // Dropping on empty space below the rows moves the item to the project root.
+    if (!root.dataset.dropWired) {
+      root.dataset.dropWired = '1';
+      root.addEventListener('dragover', (e) => {
+        if (e.target.closest('.tree-row')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      });
+      root.addEventListener('drop', (e) => {
+        if (e.target.closest('.tree-row')) return;
+        e.preventDefault();
+        void this.moveInto(e.dataTransfer.getData('text/plain'), ctx.state.project.root);
+      });
+      root.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.tree-row') || !ctx.state.project.root) return;
+        e.preventDefault();
+        const projectRoot = ctx.state.project.root;
+        const items = [
+          { label: '新建笔记', icon: 'square-pen', onClick: () => this.newNote(projectRoot) },
+          { label: '新建文件（指定文件名）…', icon: 'plus', onClick: () => this.newFile(projectRoot) },
+          { label: '新建文件夹', icon: 'folder-plus', onClick: () => this.newFolderInline(projectRoot) },
+          { separator: true },
+          { label: '刷新文件列表', icon: 'refresh', onClick: () => this.refreshFiles() }
+        ];
+        if (!ctx.state.overleafLive?.active) items.push({ label: /Mac/i.test(navigator.userAgent) ? '在访达中显示项目' : '在资源管理器中显示项目', icon: 'external', onClick: () => ctx.api.showItemInFolder(projectRoot) });
+        openMenu({ getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }), contains: () => false }, items, { align: 'left' });
+      });
     }
+    this.syncFileActions();
+    this.renderVaultBar();
+  }
+
+  async moveInto(src, dir) {
+    if (!src || !dir || src === dir || parentDir(src) === dir || isInsideDir(dir, src)) return;
+    const res = ctx.state.overleafLive?.active
+      ? await ctx.api.overleaf.liveMove(src, dir)
+      : await ctx.api.fs.moveInto(src, dir);
+    if (!res?.ok) return toast({ type: 'error', title: '移动失败', body: res?.error || '' });
+    if (res.path) this.remapOpenDocs(src, res.path);
+    this.expandDir(dir);
+    await this.refreshFiles();
+    ctx.emit('tabs:refresh');
+    ctx.emit('project:refresh');
+    toast({ type: 'success', title: '已移动', body: baseName(src), timeout: 1600 });
+  }
+
+  /** Bottom bar: the current project's name opens the project switcher, like Obsidian's vault switcher. */
+  renderVaultBar() {
+    const bar = this.panels.files.querySelector('#treeFooter');
+    if (!bar) return;
+    const { root, name } = ctx.state.project;
+    const label = root ? name || baseName(root) : '选择项目';
+    bar.innerHTML = `<button class="vault-switch" data-vault-switch title="${escapeHtml(root ? `${root}\n点击切换项目` : '打开或切换项目')}">${icon('chevrons-up-down')}<span>${escapeHtml(label)}</span></button>`;
+    bar.querySelector('[data-vault-switch]').addEventListener('click', (e) => ctx.vaults?.openMenu(e.currentTarget));
   }
 
   deepMatch(node) {
@@ -351,7 +661,7 @@ export class Sidebar {
     const isRoot = path === ctx.state.project.rootFile;
     const isLive = Boolean(ctx.state.overleafLive?.active);
     const items = [
-      { label: '打开', icon: 'file', onClick: () => (type === 'dir' ? this.expanded.add(path) || this.renderTree() : ctx.app.openDocument(path)) },
+      { label: type === 'dir' ? '展开' : '打开', icon: 'file', onClick: () => (type === 'dir' ? (this.expandDir(path), this.renderTree()) : ctx.app.openDocument(path)) },
       { separator: true }
     ];
     if (type === 'file') {
@@ -367,12 +677,13 @@ export class Sidebar {
       items.push({ label: '复制文件名', icon: 'copy', onClick: () => copyText(baseName(path)) });
     }
     if (type === 'dir') {
-      items.push({ label: '在此新建文件', icon: 'plus', onClick: () => this.newFile(path) });
-      items.push({ label: '在此新建文件夹', icon: 'folder', onClick: () => this.newFolder(path) });
+      items.push({ label: '新建笔记', icon: 'square-pen', onClick: () => this.newNote(path) });
+      items.push({ label: '新建文件（指定文件名）…', icon: 'plus', onClick: () => this.newFile(path) });
+      items.push({ label: '新建文件夹', icon: 'folder-plus', onClick: () => this.newFolderInline(path) });
       if (isLive) items.push({ label: '上传文件到此文件夹', icon: 'upload', onClick: () => this.uploadFile(path) });
     }
     items.push({ separator: true });
-    items.push({ label: '重命名', icon: 'pencil', onClick: () => this.rename(path, type) });
+    items.push({ label: '重命名', icon: 'pencil', onClick: () => this.startInlineRename(path) });
     if (!isLive) items.push({ label: '在资源管理器中显示', icon: 'external', onClick: () => ctx.api.showItemInFolder(path) });
     items.push({ separator: true });
     items.push({ label: '删除', icon: 'trash', danger: true, onClick: () => this.remove(path) });
@@ -388,7 +699,7 @@ export class Sidebar {
       ? await ctx.api.overleaf.liveCreateDoc(parent, name)
       : await ctx.api.fs.createFile(parent, name, this.defaultContentFor(name));
     if (res.ok) {
-      this.expanded.add(parent);
+      this.expandDir(parent);
       await this.refreshFiles();
       if (res.path) ctx.app.openDocument(res.path);
       toast({ type: 'success', title: '已创建', body: name });
@@ -413,7 +724,7 @@ export class Sidebar {
       else toast({ type: 'error', title: '上传失败', body: `${baseName(localPath)}: ${res?.error || ''}` });
     }
     if (uploaded > 0) {
-      this.expanded.add(parent);
+      this.expandDir(parent);
       await this.refreshFiles();
       toast({ type: 'success', title: '上传成功', body: `已上传 ${uploaded} 个文件到 Overleaf` });
     }
@@ -430,42 +741,24 @@ export class Sidebar {
     return '';
   }
 
-  async newFolder(dir) {
-    if (!ctx.state.project.root) return ctx.cmd('project.open');
-    const parent = typeof dir === 'string' ? dir : ctx.state.project.root;
-    const name = await ctx.dialogs.prompt({ title: '新建文件夹', label: '文件夹名称', value: 'figures', confirmText: '创建' });
-    if (!name) return;
-    const res = ctx.state.overleafLive?.active
-      ? await ctx.api.overleaf.liveCreateFolder(parent, name)
-      : await ctx.api.fs.createDir(parent, name);
-    if (res.ok) {
-      this.expanded.add(parent);
-      await this.refreshFiles();
-      toast({ type: 'success', title: '已创建文件夹', body: name });
-    } else toast({ type: 'error', title: '创建失败', body: res.error });
-  }
-
   async rename(path, type) {
     const name = await ctx.dialogs.prompt({ title: '重命名', label: '新名称', value: baseName(path), confirmText: '重命名' });
     if (!name || name === baseName(path)) return;
+    await this.renameTo(path, type, name);
+  }
+
+  async renameTo(path, type, name) {
     const res = ctx.state.overleafLive?.active
       ? await ctx.api.overleaf.liveRename(path, name)
       : await ctx.api.fs.rename(path, name);
-    if (res.ok) {
-      if (ctx.state.activePath === path && res.path) {
-        const doc = ctx.state.docs.get(path);
-        if (doc) {
-          ctx.state.docs.delete(path);
-          doc.path = res.path;
-          doc.name = baseName(res.path);
-          ctx.state.docs.set(res.path, doc);
-          ctx.state.activePath = res.path;
-        }
-      }
-      await this.refreshFiles();
-      ctx.emit('tabs:refresh');
-      toast({ type: 'success', title: '已重命名', body: name });
-    } else toast({ type: 'error', title: '重命名失败', body: res.error });
+    if (!res?.ok) {
+      toast({ type: 'error', title: '重命名失败', body: res?.error || '' });
+      return false;
+    }
+    if (res.path) this.remapOpenDocs(path, res.path);
+    await this.refreshFiles();
+    ctx.emit('tabs:refresh');
+    return true;
   }
 
   async remove(path) {

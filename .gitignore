@@ -8,3 +8,7 @@ release/
 .DS_Store
 Thumbs.db
 site/assets/shots/*.png
+
+# build output of the sample projects
+.latex_cache/
+samples/demo/main.pdf
