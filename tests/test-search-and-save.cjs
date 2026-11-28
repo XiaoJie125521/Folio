@@ -45,5 +45,5 @@ const {ProjectService} = require('../electron/lib/fsops');
   doc.dirty=true;api.fs.write=async()=>({ok:false,error:'disk full'});
   assert.equal(await sandbox.saveAll(),false);
   assert.equal(messages.some(m=>m.type==='success'),false);
-  console.log('PASS 1.4.0: whole-word/literal replacement, zero-width search, path boundaries, watcher cleanup, edit-during-save and failed save-all.');
+  console.log('PASS search and save: whole-word/literal replacement, zero-width search, path boundaries, watcher cleanup, edit-during-save and failed save-all.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

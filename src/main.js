@@ -625,10 +625,16 @@ function fitWorkspace() {
   const workspace = $('.workspace');
   if (!workspace || workspace.clientWidth < 100 || !ctx.state.settings?.ui) return;
   const ui = ctx.state.settings.ui;
+  const sidebar = $('#sidebar'), preview = $('#previewPane'), editor = $('.editor-area');
+  const showSidebar = !sidebar.classList.contains('collapsed');
+  const showPreview = !preview.classList.contains('collapsed');
+  // Measure what the row spends outside the panes (activity bar, splitters, the gaps a theme
+  // puts between its cards), so the editor really keeps its minimum width in every theme.
+  const chrome = editor ? workspace.scrollWidth - editor.clientWidth
+    - (showSidebar ? sidebar.getBoundingClientRect().width : 0)
+    - (showPreview ? preview.getBoundingClientRect().width : 0) : undefined;
   const sizes = workspaceWidths(workspace.clientWidth, {
-    sidebar:ui.sidebarWidth, preview:ui.previewWidth,
-    showSidebar:!$('#sidebar').classList.contains('collapsed'),
-    showPreview:!$('#previewPane').classList.contains('collapsed')
+    sidebar:ui.sidebarWidth, preview:ui.previewWidth, showSidebar, showPreview, chrome
   });
   let changed = false;
   for (const key of ['sidebar','preview']) {

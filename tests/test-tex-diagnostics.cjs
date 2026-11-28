@@ -44,5 +44,5 @@ const {run,commandFor}=require('../electron/lib/run');
   const result=await run(bat,['info','argument & value'],{timeout:10000});assert.equal(result.code,0,result.output);assert.ok(result.output.includes('tlmgr-fixture'));
   for(const arg of ['bad" & echo unsafe','%PATH%','bad\nvalue'])assert.throws(()=>commandFor(bat,[arg]),/不支持/);
  }
- console.log('PASS 1.4.3 diagnostics: distro-specific health/managers, optional vs compiler availability, TeX Live/TinyTeX/MiKTeX isolation, cache invalidation, install policy, real Windows batch path with spaces/Chinese/& and unsafe argument rejection.');
+ console.log('PASS TeX diagnostics: distro-specific health/managers, optional vs compiler availability, TeX Live/TinyTeX/MiKTeX isolation, cache invalidation, install policy, real Windows batch path with spaces/Chinese/& and unsafe argument rejection.');
 })().catch(error=>{console.error(error);process.exitCode=1});

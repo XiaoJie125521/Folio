@@ -1,6 +1,6 @@
 # Folio 用户指南
 
-> 适用于 Folio 1.0（Windows）。本指南按「第一次打开 → 日常写作 → 进阶配置」的顺序组织。
+> 适用于 Folio 1.0.1（Windows 与 macOS）。快捷键按 Windows 写法列出，在 macOS 上用 ⌘ 代替 Ctrl。本指南按「第一次打开 → 日常写作 → 进阶配置」的顺序组织。
 
 ---
 

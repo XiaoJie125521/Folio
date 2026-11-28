@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 
 const root = process.cwd();
 const argv = process.argv.slice(2);
@@ -32,7 +33,7 @@ const shot = flag('shot', '');
 const scriptFile = flag('script', '');
 const evalExpr = flag('eval', '');
 const clickSel = flag('click', '');
-const electronExe = process.env.FOLIO_ELECTRON || 'C:\\Temp\\etest\\electron.exe';
+const electronExe = process.env.FOLIO_ELECTRON || createRequire(import.meta.url)('electron');
 const packagedApp = process.env.FOLIO_APP || '';
 const port = Number(process.env.CDP_PORT || 9333);
 const logPath = path.join(root, '.capture', 'last-run.log');
@@ -178,16 +179,24 @@ async function main() {
   }
 }
 
-main()
+// A hung step must still reach the cleanup below, or the next run finds a stray instance.
+const deadline = Number(process.env.CDP_TIMEOUT || 240000);
+Promise.race([main(), sleep(deadline).then(() => { throw new Error(`timed out after ${deadline / 1000}s`); })])
   .catch((err) => {
     console.error('cdp error:', err.message);
     process.exitCode = 1;
   })
-  .finally(() => {
+  .finally(async () => {
     try { fs.closeSync(logFd); } catch {}
-    if (child.pid && child.exitCode === null) {
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      // Wait until Electron has really gone: the next run often reuses this profile, and an
+      // instance that is still closing holds the single-instance lock, so the new one stalls.
+      const exited = new Promise((r) => child.once('exit', r));
       if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
       else child.kill();
+      const force = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 5000);
+      await Promise.race([exited, sleep(8000)]);
+      clearTimeout(force);
     }
     setTimeout(() => process.exit(process.exitCode || 0), 300);
   });

@@ -31,7 +31,7 @@ assert.throws(()=>blockSource({code:'\\end{lstlisting}'}));assert.throws(()=>blo
 const dir=path.resolve('.capture/unit133-'+Date.now());const store=new Store(dir);assert.equal(store.get('appearance.uiStyle'),'claude');assert.equal(store.get('appearance.theme'),'light');
 const partial=path.join(dir,'partial');fs.mkdirSync(partial,{recursive:true});fs.writeFileSync(path.join(partial,'settings.json'),JSON.stringify({general:{confirmExit:false}}));
 const partialStore=new Store(partial);partialStore.set('ai.systemPrompt','custom');assert.equal(require('../electron/lib/store').DEFAULT_SETTINGS.ai.systemPrompt,SYSTEM_PROMPT,'editing loaded settings cannot mutate reset defaults');
-console.log('PASS 1.3.3: prompt migration/custom preservation, four task modes, code/algorithm generation, dependency injection/dedup/conflicts, dark/blue defaults.');
+console.log('PASS AI prompts: prompt migration/custom preservation, four task modes, code/algorithm generation, dependency injection/dedup/conflicts, dark/blue defaults.');
 const {Compiler}=require('../electron/lib/compiler');
 const probeRoot=path.join(dir,'project');fs.mkdirSync(probeRoot,{recursive:true});
 const compiler=new Compiler({store,project:{root:probeRoot},fallbackCacheRoot:path.join(dir,'fallback')});

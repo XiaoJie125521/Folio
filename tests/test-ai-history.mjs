@@ -78,4 +78,4 @@ service._openai=async(cfg,sys,messages,signal)=>new Promise((resolve,reject)=>{s
 const pending=service.chat({requestId:'cancel-test',messages:[{role:'user',content:'test'}],skillIds:[]});
 await new Promise(r=>setTimeout(r,10)); service.cancel('cancel-test');
 assert.equal((await pending).code,'CANCELLED'); assert.equal(service.controllers.size,0);
-console.log(`PASS 1.3.1: ${cases} formatter/context scenarios; comments, skill selection, migration, history isolation/persistence, empty response and cancellation`);
+console.log(`PASS AI history: ${cases} formatter/context scenarios; comments, skill selection, migration, history isolation/persistence, empty response and cancellation`);

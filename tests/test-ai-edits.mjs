@@ -56,4 +56,4 @@ assert.equal(large.documents.length,91,'whole project is not limited to the firs
 const missing=await readStructureDocuments({root:'C:/p',rootFile:'C:/p/missing.tex',assets:[],docs:new Map(),readFile:async()=>({ok:false,error:'deleted'})});assert.equal(missing.errors.length,1);
 const {migrateEditPrompts,BLOCK_ACTIONS}=require('../electron/lib/ai-defaults');
 const custom={blockActions:[{id:'polish',prompt:'My custom prompt'}]};migrateEditPrompts(custom);assert.equal(custom.blockActions[0].prompt,'My custom prompt');assert.ok(!BLOCK_ACTIONS[0].prompt.includes('应另行简要指出'));
-console.log('PASS 1.3.4: edit envelope/fence compatibility/commentary rejection, unsaved project indexing, cross-file targets, custom theorems, displays, verbatim exclusion and >60 files.');
+console.log('PASS AI edits: edit envelope/fence compatibility/commentary rejection, unsaved project indexing, cross-file targets, custom theorems, displays, verbatim exclusion and >60 files.');

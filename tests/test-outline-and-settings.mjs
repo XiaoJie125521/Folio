@@ -50,4 +50,4 @@ assert.equal(DEFAULT_SETTINGS.editor.wordWrap, true);
   store.set('editor.wordWrap', false); assert.equal(new Store(dir).get('editor.wordWrap'), false);
   fs.rmSync(dir, { recursive:true, force:true });
 }
-console.log('PASS: document-order outline, nested inputs/cycles, real paper order, precise diff, token defaults/migration and word-wrap default.');
+console.log('PASS outline and settings: document-order outline, nested inputs/cycles, real paper order, precise diff, token defaults/migration and word-wrap default.');

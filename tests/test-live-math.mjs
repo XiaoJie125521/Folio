@@ -21,7 +21,7 @@ const inner=enumLabelEdit(source,source.indexOf('Inner'),'label=\\alph*)');asser
 const outer=enumLabelEdit(source,source.indexOf('Last'),'nosep');assert.equal(outer.text,'[leftmargin=*,label=\\roman*.,nosep]');
 const relabel=enumLabelEdit(source,source.indexOf('Outer'),'label=(\\arabic*)');assert.equal(relabel.text,'[leftmargin=*,label=(\\arabic*)]');
 assert.equal(enumLabelEdit(source,source.length,'nosep'),null);
-console.log('PASS 1.3.5: inline/display/multiline/unfinished math, comments/literals, macro extraction, nested lists and option merging.');
+console.log('PASS live math: inline/display/multiline/unfinished math, comments/literals, macro extraction, nested lists and option merging.');
 
 const formulaSource=fs.readFileSync('src/js/live-formula.js','utf8').replace("'katex'",JSON.stringify(import.meta.resolve('katex')));
 const {renderLiveFormula}=await import('data:text/javascript;base64,'+Buffer.from(formulaSource).toString('base64'));

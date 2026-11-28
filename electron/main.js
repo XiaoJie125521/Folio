@@ -48,8 +48,9 @@ function ensureDir(dir) {
   try { fs.mkdirSync(dir, { recursive: true }); } catch (err) { console.error('[userData]', dir, err.message); }
   return fs.existsSync(dir);
 }
+// app.setPath only takes absolute paths, so resolve a relative FOLIO_USER_DATA against the cwd.
 let USER_DATA =
-  process.env.FOLIO_USER_DATA ||
+  (process.env.FOLIO_USER_DATA && path.resolve(process.env.FOLIO_USER_DATA)) ||
   (app.isPackaged ? app.getPath('userData') : path.join(app.getPath('appData'), 'Folio-dev'));
 // Development runs fall back to a project-local store when the AppData folder cannot be created
 // (seen on machines where security software blocks the unpackaged electron.exe there).

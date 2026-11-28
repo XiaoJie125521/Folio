@@ -1,4 +1,4 @@
-﻿# Third-party notices
+# Third-party notices
 
 Folio bundles and/or invokes the following third-party components.
 Each is distributed under its own license; this file is informational only.

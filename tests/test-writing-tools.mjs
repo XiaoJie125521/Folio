@@ -352,7 +352,11 @@ const require = createRequire(import.meta.url);
   const os = await import('node:os');
   const { findInstall } = require('../electron/lib/ltex.js');
   const tools = fs.mkdtempSync(path.join(os.tmpdir(), 'ltex-tools-'));
-  for (const v of ['18.6.1', '19.0.0', '9.9.9']) { fs.mkdirSync(path.join(tools, `ltex-ls-plus-${v}`, 'bin'), { recursive: true }); fs.writeFileSync(path.join(tools, `ltex-ls-plus-${v}`, 'bin', 'ltex-ls-plus'), ''); }
+  // Real releases ship both launchers: bin/ltex-ls-plus (macOS, Linux) and bin/ltex-ls-plus.bat (Windows).
+  for (const v of ['18.6.1', '19.0.0', '9.9.9']) {
+    fs.mkdirSync(path.join(tools, `ltex-ls-plus-${v}`, 'bin'), { recursive: true });
+    for (const launcher of ['ltex-ls-plus', 'ltex-ls-plus.bat']) fs.writeFileSync(path.join(tools, `ltex-ls-plus-${v}`, 'bin', launcher), '');
+  }
   fs.mkdirSync(path.join(tools, 'ltex-ls-plus-20.0.0'));
   assert.equal(path.basename(findInstall(tools)), 'ltex-ls-plus-19.0.0', 'newest complete install');
   assert.equal(findInstall(path.join(tools, 'missing')), '');

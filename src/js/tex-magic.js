@@ -1,6 +1,6 @@
 /**
  * Renderer copy of electron/lib/tex-magic.js: reads `% !TeX program = xelatex`
- * from the top of a TeX file. tests/test-tex-magic.mjs checks both copies agree.
+ * from the top of a TeX file. tests/test-writing-tools.mjs checks both copies agree.
  */
 
 export const PROGRAMS = {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** 2.0.2 features: ribbon engine removal, rendered symbol palette, PDF full screen and
+/** Ribbon engine removal, rendered symbol palette, PDF full screen and
  *  presentation, removable recent projects and starting on the welcome page. */
 export default async function ({ evalJs, sleep, send, press, shot }) {
   async function until(expr, label = expr) { for (let i = 0; i < 150; i++) { if (await evalJs(expr)) return; await sleep(40); } throw Error('Timed out: ' + label); }
@@ -28,7 +28,7 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
   const readout = await evalJs('({code:document.querySelector(".symbol-readout .sr-tex").textContent,tip:document.querySelector(".symbol-math .symbol-btn").dataset.tip||document.querySelector(".symbol-math .symbol-btn").title})');
   assert.equal(readout.code, '\\frac{}{}', 'hover shows the LaTeX code without placeholders');
   assert.equal(readout.tip, '\\frac{}{}', 'tooltip carries the same code');
-  await shot('.capture/202-symbols.png');
+  await shot('.capture/features-symbols.png');
   await evalJs('window.__folio.dialogs.close()');
 
   // PDF full screen and presentation.
@@ -39,9 +39,12 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
     const total = await evalJs('window.__folio.preview.pageEls.length');
     await gesture('document.querySelector("[data-cmd=\\"preview.fullscreen\\"]").click()');
     await until('document.fullscreenElement?.id==="previewPane"', 'pane full screen');
-    await sleep(400); await shot('.capture/202-pdf-fullscreen.png');
+    // macOS animates into and out of full screen, and a change requested mid-animation is lost,
+    // so let each animation finish (about 0.7 s) before the next step.
+    await sleep(1200); await shot('.capture/features-pdf-fullscreen.png');
     await gesture('document.exitFullscreen()');
     await until('!document.fullscreenElement', 'leave full screen');
+    await sleep(1200);
 
     await evalJs('window.__folio.preview.scrollToPage(1)'); await sleep(300);
     await gesture('document.querySelector("[data-cmd=\\"preview.present\\"]").click()');
@@ -49,7 +52,7 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
     assert.equal(await evalJs('document.querySelector(".pp-count").textContent'), '1 / ' + total);
     const size = await evalJs('(()=>{const p=document.querySelector(".pp-page").getBoundingClientRect();return {w:p.width,h:p.height,vw:innerWidth,vh:innerHeight}})()');
     assert.ok(size.w <= size.vw + 1 && size.h <= size.vh + 1 && (Math.abs(size.h - size.vh) <= 2 || Math.abs(size.w - size.vw) <= 2), 'slide fits the screen: ' + JSON.stringify(size));
-    await sleep(300); await shot('.capture/202-present.png');
+    await sleep(300); await shot('.capture/features-present.png');
     await press('ArrowRight', 'ArrowRight', 39);
     await until(`document.querySelector(".pp-count").textContent==="2 / ${total}"`, 'next slide');
     await press('End', 'End', 35);
@@ -67,7 +70,7 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
   await evalJs('(()=>{for(const d of window.__folio.state.docs.values())d.dirty=false;window.__folio.cmd("project.close");return true})()');
   await until('!!document.querySelector("#editorEmpty:not(.hidden)")', 'welcome page');
   await until('document.querySelectorAll("#emptyRecent .empty-recent-row").length===3', 'three recent rows');
-  await shot('.capture/202-welcome-recent.png');
+  await shot('.capture/features-welcome-recent.png');
   await evalJs('document.querySelector("#emptyRecent [data-remove=\\"C:/folio-test/beta\\"]").click()');
   await until('document.querySelectorAll("#emptyRecent .empty-recent-row").length===2', 'row removed');
   const stored = await evalJs('window.__folio.api.project.info().then(i=>i.recent.map(r=>r.path))');

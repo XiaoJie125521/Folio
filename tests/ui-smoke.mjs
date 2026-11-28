@@ -1,3 +1,6 @@
+// Smoke test for an installed build, run against a throwaway profile, e.g. on macOS:
+//   FOLIO_APP=/Applications/Folio.app/Contents/MacOS/Folio FOLIO_USER_DATA=.tmp/smoke-profile \
+//   node scripts/cdp.mjs --script tests/ui-smoke.mjs
 import {createRequire} from 'node:module';
 const version=createRequire(import.meta.url)('../package.json').version;
 import assert from 'node:assert/strict';

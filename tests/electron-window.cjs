@@ -1,14 +1,17 @@
 const {app,BrowserWindow}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const fixture=path.resolve('.tmp/window-200-fixture');fs.mkdirSync(fixture,{recursive:true});
+const fixture=path.resolve('.tmp/window-fixture');fs.mkdirSync(fixture,{recursive:true});
 fs.writeFileSync(path.join(fixture,'main.tex'),'\\documentclass{article}\n\\begin{document}Window regression\\end{document}');
 const content='BT /F1 14 Tf 40 740 Td (Window regression PDF) Tj ET';
 const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',`<< /Length ${content.length} >>\nstream\n${content}\nendstream`];
 let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(Buffer.byteLength(pdf));pdf+=`${i+1} 0 obj\n${o}\nendobj\n`;});const xref=Buffer.byteLength(pdf);pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;fs.writeFileSync(path.join(fixture,'main.pdf'),pdf);
-process.env.FOLIO_USER_DATA=path.resolve('.tmp/window-200-profile');
+process.env.FOLIO_USER_DATA=path.resolve('.tmp/window-profile');
+// Sizes below are CSS pixels, so run at 100% interface scale (the default is 90%), with the
+// formatting toolbar shown (it is hidden by default).
+fs.mkdirSync(process.env.FOLIO_USER_DATA,{recursive:true});fs.writeFileSync(path.join(process.env.FOLIO_USER_DATA,'settings.json'),JSON.stringify({appearance:{uiScale:100},ui:{ribbon:'show'}}));
 require('../electron/main');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function until(fn){for(let i=0;i<180;i++){try{const v=await fn();if(v)return v;}catch{}await sleep(80);}throw Error('Window regression timed out');}
+async function until(fn){for(let i=0;i<180;i++){try{const v=await fn();if(v)return v;}catch{}await sleep(80);}throw Error('Window regression timed out waiting for: '+String(fn).replace(/^\(\)=>/,''));}
 app.whenReady().then(async()=>{
  const win=await until(()=>BrowserWindow.getAllWindows().find(w=>!w.isDestroyed()));
  const js=s=>win.webContents.executeJavaScript(s,true);
@@ -24,13 +27,16 @@ app.whenReady().then(async()=>{
  await until(()=>js('document.querySelector(".preview").clientWidth<'+wide.pane+' && document.querySelector(".editor-area").clientWidth>=239 && window.__folio.preview.pageEls[0].clientWidth<'+wide.page));
  const narrow=await js('({view:innerWidth,pane:document.querySelector(".preview").clientWidth,page:window.__folio.preview.pageEls[0].clientWidth,workspace:document.querySelector(".workspace").scrollWidth})');
  assert.ok(narrow.pane<wide.pane);assert.ok(narrow.page<wide.page);assert.ok(narrow.workspace<=narrow.view+1);
- assert.ok(await js(`(()=>{const b=document.querySelector('.ribbon-tail [data-cmd="ai.assistant"]'),r=b.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth})()`));
+ assert.ok(await js(`(()=>{const b=document.querySelector('.activitybar [data-panel="ai"]'),r=b.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth})()`));
+ // Squeeze the toolbar until it overflows (it may fit at 900px) and check the wheel scrolls it sideways.
+ await js(`document.querySelector('.ribbon-scroll').style.maxWidth='320px'`);
  assert.ok(await js('document.querySelector(".ribbon-scroll").scrollWidth>document.querySelector(".ribbon-scroll").clientWidth'));
  await js(`document.querySelector('.ribbon-scroll').dispatchEvent(new WheelEvent('wheel',{deltaY:150,bubbles:true,cancelable:true}))`);
  assert.ok(await js('document.querySelector(".ribbon-scroll").scrollLeft>0'));
- fs.mkdirSync('.capture',{recursive:true});fs.writeFileSync('.capture/200-window-narrow.png',(await win.webContents.capturePage()).toPNG());
- await js(`document.querySelector('.ribbon-tail [data-cmd="ai.assistant"]').click()`);await until(()=>js('window.__folio.sidebar.panel==="ai"'));
+ await js(`document.querySelector('.ribbon-scroll').style.maxWidth=''`);
+ fs.mkdirSync('.capture',{recursive:true});fs.writeFileSync('.capture/window-narrow.png',(await win.webContents.capturePage()).toPNG());
+ await js(`document.querySelector('.activitybar [data-panel="ai"]').click()`);await until(()=>js('window.__folio.sidebar.panel==="ai"'));
  win.setSize(1440,900);await until(()=>js('innerWidth>1400'));await until(()=>js('document.querySelector(".preview").clientWidth>=200 && document.querySelector(".editor-area").clientWidth>=239 && document.querySelector(".workspace").scrollWidth<=innerWidth+1'));
- fs.writeFileSync('.tmp/electron-window-200-result.json',JSON.stringify({ok:true,wide,narrow,noSandboxOverride:process.argv.includes('--no-sandbox')}));
+ fs.writeFileSync('.tmp/electron-window-result.json',JSON.stringify({ok:true,wide,narrow,noSandboxOverride:process.argv.includes('--no-sandbox')}));
  console.log('PASS native maximize/restore, PDF resize, reachable AI and horizontal toolbar:',JSON.stringify({wide,narrow}));app.exit(0);
 }).catch(e=>{console.error(e);app.exit(1)});

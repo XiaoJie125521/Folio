@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import features from './ui-202-features.mjs';
+import features from './ui-features.mjs';
 
 export default async function (helpers) {
   const {evalJs,sleep,send,press,shot}=helpers;
@@ -10,11 +10,15 @@ export default async function (helpers) {
   async function reset(text,offset=text.length){
     await evalJs(`(()=>{const e=window.__folio.editor;clearTimeout(e._autoCloseTimer);e.editor.trigger('test','hideSuggestWidget',{});e.model.setValue(${JSON.stringify(text)});e.editor.setPosition(e.model.getPositionAt(${offset}));e.editor.focus();return true})()`);
   }
-  async function shortcut(key,code,vk,modifiers=2){
+  async function shortcut(key,code,vk,modifiers){
     await send('Input.dispatchKeyEvent',{type:'keyDown',key,code,windowsVirtualKeyCode:vk,modifiers});
     await send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk,modifiers});
     await sleep(950);
   }
+  // Each platform's own keys: Ctrl+Z / Ctrl+Y on Windows, Cmd+Z / Cmd+Shift+Z on macOS.
+  const mac=process.platform==='darwin';
+  const undo=()=>shortcut('z','KeyZ',90,mac?4:2);
+  const redo=()=>mac?shortcut('Z','KeyZ',90,4|8):shortcut('y','KeyY',89,2);
   // Complete the environment through the actual suggestion widget, then replay
   // history long enough to catch a delayed closure that would erase redo.
   await reset('\\begin{}',7);
@@ -25,14 +29,14 @@ export default async function (helpers) {
   await press('Enter','Enter',13);
   await until('window.__folio.editor.model.getValue().includes("\\\\end{equation}")');
   const completed=await value();
-  await shortcut('z','KeyZ',90);
+  await undo();
   assert.equal(await value(),before,'one undo reverts the completion and generated end');
-  await shortcut('y','KeyY',89);
+  await redo();
   assert.equal(await value(),completed,'redo restores exactly one environment');
   await send('Input.insertText',{text:'x'});
-  await shortcut('z','KeyZ',90);
+  await undo();
   assert.equal(await value(),completed,'body typing is a separate undo step');
-  await shortcut('z','KeyZ',90);
+  await undo();
   assert.equal(await value(),before,'a second undo still reverts environment creation');
   // Without Enter nothing is closed: a fully typed name, or a suggestion taken with Tab.
   await reset('\\begin{}',7);
@@ -61,8 +65,8 @@ export default async function (helpers) {
     await press('Enter','Enter',13);
     assert.ok((await value()).endsWith('\\end{'+name+'}'),name+' closes on Enter');
     const done=await value();
-    await shortcut('z','KeyZ',90);assert.equal(await value(),opening,name+' Enter undo');
-    await shortcut('y','KeyY',89);assert.equal(await value(),done,name+' Enter redo');
+    await undo();assert.equal(await value(),opening,name+' Enter undo');
+    await redo();assert.equal(await value(),done,name+' Enter redo');
   }
   const definition='\\NewDocumentEnvironment{mybox2}{}{}{}\n';
   await reset(definition+'\\begin{}',definition.length+7);
@@ -95,10 +99,10 @@ export default async function (helpers) {
   assert.match(status.text,/09:34$/);assert.doesNotMatch(status.text,/09:34:56/);
   assert.ok(status.right<=status.view&&status.bottom>=status.height-30,'PDF status is at bottom right');
   assert.ok(await evalJs('Math.abs(document.querySelector(".tabstrip").getBoundingClientRect().bottom-document.querySelector(".preview-toolbar").getBoundingClientRect().bottom)<=1'),'PDF toolbar rule aligns with the upper source rule');
-  await shot('.capture/202-workspace.png');
+  await shot('.capture/editing-workspace.png');
   await send('Emulation.setDeviceMetricsOverride',{width:900,height:800,deviceScaleFactor:1,mobile:false});await sleep(250);
   assert.ok(await evalJs('document.querySelector(".statusbar").scrollWidth<=innerWidth'),'narrow footer fits');
-  await shot('.capture/202-narrow-footer.png');
+  await shot('.capture/editing-narrow-footer.png');
   await evalJs('window.__folio.preview.updateDocumentStatus("")');
   assert.equal(await evalJs('getComputedStyle(document.querySelector("#pdfDocumentStatus")).display'),'none');
   await features(helpers);

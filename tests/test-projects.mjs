@@ -47,4 +47,4 @@ await fs.writeFile(from,'newer');const renameSync=nodeFs.renameSync;attempts=0;
 nodeFs.renameSync=(...args)=>{if(attempts++<1)throw Object.assign(Error('temporary lock'),{code:'EBUSY'});return renameSync(...args);};
 try{replaceFileSync(from,to);}finally{nodeFs.renameSync=renameSync;}
 assert.equal(await fs.readFile(to,'utf8'),'newer');assert.equal(attempts,2);
-console.log('PASS 1.4.3: shell paths/Chinese names, main and subfile discovery, TeX root directives, standalone PDF routing, nested formatting toggles/cursor/undo offsets, complete persistent AI history.');
+console.log('PASS projects: shell paths/Chinese names, main and subfile discovery, TeX root directives, standalone PDF routing, nested formatting toggles/cursor/undo offsets, complete persistent AI history.');
