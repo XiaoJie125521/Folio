@@ -140,7 +140,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/XiaoJie125521/latex-editor.git"
+    "url": "https://github.com/XiaoJie125521/Folio.git"
   },
   "dependencies": {
     "adm-zip": "0.6.1"
