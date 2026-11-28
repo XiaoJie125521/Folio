@@ -25,7 +25,10 @@ class OverleafSession {
   constructor(parent,storagePath){this.parent=parent;this.storagePath=storagePath;this.loginWindow=null;this.worker=null;this.active=false;}
   get session(){return session.fromPath(this.storagePath);}
   window(show){
-    const win=new BrowserWindow({parent:this.parent(),width:1100,height:800,show,title:'Overleaf — Folio',autoHideMenuBar:true,webPreferences:{session:this.session,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+    // Not fullscreenable: when Folio is in macOS full screen, a fullscreenable window opens on a
+    // full-screen Space of its own, and closing it after login leaves the user on an empty Space
+    // with Folio's window out of sight. A non-fullscreenable child floats over Folio's Space instead.
+    const win=new BrowserWindow({parent:this.parent(),width:1100,height:800,show,fullscreenable:false,title:'Overleaf — Folio',autoHideMenuBar:true,webPreferences:{session:this.session,nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
     win.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))void win.loadURL(url).catch(()=>{});return {action:'deny'};});
     win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith('https://'))e.preventDefault();});
     return win;

@@ -10,6 +10,7 @@
 import katex from 'katex';
 import { escapeHtml } from './util.js';
 import { splitWikiTarget, parseFrontmatter, blankComments, isImagePath, isTagName, toList } from './note-parse.js';
+import { createCitations, citationsToLatex, CITE_RE } from './md-cite.js';
 
 const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const TASK_RE = /^\[([ xX/-])\]\s+(.*)$/;
@@ -104,6 +105,12 @@ function inline(text, o) {
   if (o.vault) {
     s = s.replace(/!\[\[([^[\]\n]+?)\]\]/g, (_m, inner) => keep(renderEmbed(inner, o, false)));
     s = s.replace(/\[\[([^[\]\n]+?)\]\]/g, (_m, inner) => keep(renderWikiLink(splitWikiTarget(inner), o)));
+  }
+  if (o.citations) {
+    s = s.replace(CITE_RE, (m, inner, pre, key) => {
+      const html = inner !== undefined ? o.citations.bracket(inner) : o.citations.narrative(key);
+      return html ? (inner !== undefined ? '' : pre) + keep(html) : m;
+    });
   }
   s = s.replace(/!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_m, alt, url) => {
     const [label, size] = alt.split('|');
@@ -332,6 +339,9 @@ function renderProperties(data, o) {
 
 export function renderMarkdown(src, opts = {}) {
   const o = { ...opts, depth: opts.depth || 0 };
+  // citeLookup(key) → .bib entry: [@key] citations, numbered, with a reference list at the end.
+  const ownsCitations = !o.citations && typeof o.citeLookup === 'function';
+  if (ownsCitations) o.citations = createCitations(o.citeLookup);
   let lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
   let base = 1;
   let html = '';
@@ -358,7 +368,8 @@ export function renderMarkdown(src, opts = {}) {
       return blanked.trim() || !line.trim() ? blanked : '';
     });
   }
-  return html + renderBlocks(lines, base, o);
+  html += renderBlocks(lines, base, o);
+  return ownsCitations && !o.depth ? html + o.citations.bibliography() : html;
 }
 
 export function mdToLatex(src) {
@@ -373,12 +384,15 @@ export function mdToLatex(src) {
       .replace(/~/g, '\\textasciitilde{}')
       .replace(/\^/g, '\\textasciicircum{}');
   const inlineTex = (t) => {
+    // [@key] → \cite{key}, kept away from the escaping below.
+    const kept = [];
+    t = citationsToLatex(t).replace(/\\cite(?:\[[^\]]*\]){0,2}\{[^}]*\}/g, (m) => `\u0000${kept.push(m) - 1}\u0000`);
     let s = esc(t);
     s = s.replace(/`([^`]+)`/g, '\\texttt{$1}');
     s = s.replace(/\*\*([^*]+)\*\*/g, '\\textbf{$1}');
     s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1\\textit{$2}');
     s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '\\href{$2}{$1}');
-    return s;
+    return s.replace(/\u0000(\d+)\u0000/g, (_m, k) => kept[Number(k)]);
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];

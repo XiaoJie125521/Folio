@@ -1,3 +1,4 @@
+import { IMAGE_EXT } from './js/file-visibility.js';
 import {workspaceWidths} from './js/workspace-layout.js';
 import { definedEnvironmentNames } from './js/environment-input.js';
 /**
@@ -22,13 +23,20 @@ import { createDialogs } from './js/dialogs.js';
 import { createSettingsUI } from './js/settings-ui.js';
 import { createAI } from './js/ai.js';
 import { parseBib } from './js/bib.js';
+import { texProgram, texRoot, isStandaloneDocument } from './js/tex-magic.js';
+import { createRefTools } from './js/ref-tools.js';
+import { createReview } from './js/review.js';
+import { createVisualMode } from './js/visual-mode.js';
+import { createGrammar } from './js/grammar.js';
+import { createQuiver } from './js/quiver.js';
 import { beautify, normalizePunctuation, applyDisplayStyle, splitLines, ENVIRONMENTS } from './js/latex.js';
 import { NoteVault } from './js/notes.js';
 import { openVaultMenu, openVaultManager } from './js/vaults.js';
 import { ReaderManager } from './js/reader.js';
 import { normalizeAccent, accentInk } from './js/apple-look.js';
+import { effectLevel, initPointerLight } from './js/effects.js';
 import {
-  $, $$, el, icon, escapeHtml, toast, joinPath, baseName, extOf, relPath, isPathInside, debounce, clamp, textStats, formatBytes, copyText, openMenu, openPopover, fileIcon } from './js/util.js';
+  $, $$, el, icon, escapeHtml, toast, joinPath, baseName, extOf, relPath, isPathInside, samePath, debounce, clamp, textStats, formatBytes, copyText, openMenu, openPopover, fileIcon } from './js/util.js';
 
 const api = window.folio;
 ctx.api = api;
@@ -103,11 +111,18 @@ async function boot() {
   ctx.state.capture = { ...info.capture, version: info.version };
   ctx.state.theme = resolveTheme(info.settings.appearance.theme);
   applyAppearance({ initial: true });
+  initPointerLight();
   setLanguage(info.settings.general?.language);
 
   // controllers
   ctx.editor = new EditorController();
   ctx.editor.init($('#editorHost'));
+  ctx.refs = createRefTools(monaco);
+  ctx.review = createReview(monaco);
+  ctx.visual = createVisualMode(monaco, ctx.editor.editor);
+  ctx.grammar = createGrammar(monaco);
+  ctx.quiver = createQuiver(monaco);
+  ctx.on('settings:changed', () => ctx.refs.refreshMarkers());
   ctx.preview = new PreviewController();
   ctx.preview.init();
   ctx.vault = new NoteVault();
@@ -287,10 +302,11 @@ function applyAppearance({ initial = false } = {}) {
   const theme = resolveTheme(s.appearance.theme);
   ctx.state.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
-  const uiStyle = s.appearance.uiStyle === 'apple' ? 'apple' : 'claude';
+  const uiStyle = ['apple', 'gemini'].includes(s.appearance.uiStyle) ? s.appearance.uiStyle : 'claude';
   document.documentElement.dataset.style = uiStyle;
   document.documentElement.toggleAttribute('data-compact', !!s.appearance.compact);
   document.documentElement.setAttribute('data-reduce-motion', s.appearance.reduceMotion ? '1' : '0');
+  document.documentElement.dataset.effects = effectLevel(s.appearance.effects);
   syncRibbon();
   scheduleWorkspaceLayout();
   let custom = document.getElementById('folio-custom-css');
@@ -300,7 +316,7 @@ function applyAppearance({ initial = false } = {}) {
     document.head.appendChild(custom);
   }
   custom.textContent = s.appearance.customCss || '';
-  api.theme.native(theme === 'dark');
+  api.theme.native(s.appearance.theme === 'system' ? 'system' : theme);
   syncWindowLook(uiStyle, theme);
   if (initial) api.window.setZoom?.((s.appearance.uiScale || 90) / 100);
   else api.window.setZoom?.((s.appearance.uiScale || 90) / 100);
@@ -754,11 +770,32 @@ function wireIpc() {
 }
 
 /* ------------------------------------------------------------- project ops */
+const ENGINE_LABELS = { xelatex: 'XeLaTeX', pdflatex: 'pdfLaTeX', lualatex: 'LuaLaTeX', latexmk: 'latexmk' };
+
+/** The engine the root document names with `% !TeX program = …`, or ''. */
+async function rootProgram() {
+  const rootFile = ctx.state.project.rootFile;
+  if (!rootFile) return '';
+  const res = await api.fs.read(rootFile).catch(() => null);
+  return res?.ok ? texProgram(res.text) : '';
+}
+
 async function autoSelectEngine(silent = false) {
-  if (ctx.state.settings.build.autoEngine === false) return;
   const root = ctx.state.project.root;
   const rootFile = ctx.state.project.rootFile;
   if (!root || !rootFile) return;
+  // An explicit `% !TeX program` line wins over both the heuristics and the autoEngine switch,
+  // because the compiler follows it anyway; keep the toolbar label telling the truth.
+  const program = await rootProgram();
+  if (program) {
+    if (program === ctx.state.settings.build.engine) return;
+    ctx.state.settings.build.engine = program;
+    await api.settings.set('build.engine', program);
+    ctx.ribbon.refresh();
+    if (!silent) toast({ type: 'info', title: '已按文档指定切换编译引擎', body: `% !TeX program = ${ENGINE_LABELS[program] || program}`, timeout: 2600 });
+    return;
+  }
+  if (ctx.state.settings.build.autoEngine === false) return;
   const files = [rootFile];
   for (const rel of (ctx.state.assets?.tex || []).slice(0, 40)) {
     const full = joinPath(root, rel);
@@ -1109,6 +1146,7 @@ async function openOverleafLive(projectId, projectName = '') {
   ctx.emit('project:changed', { ...ctx.state.project, reason: 'overleaf-live' });
   ctx.sidebar.refreshAll(true);
   void refreshEnvDefs();
+  ctx.refs?.rebuildSoon();
   await transition.finish();
   if (res.rootFile && request === projectOpenRequest) {
     void runBuild({ background: true, retryOnThrottle: true });
@@ -1255,6 +1293,7 @@ function onOverleafLiveEvent(event) {
 async function refreshAssets() {
   const res = await api.project.assets();
   if (res.ok) ctx.state.assets = { tex: res.tex || [], images: res.images || [], bib: res.bib || [], all: res.all || [] };
+  ctx.refs?.rebuildSoon();
 }
 
 async function reloadOpenDocuments() {
@@ -1276,6 +1315,7 @@ async function refreshBibEntries() {
       if (/\.bib$/i.test(p) && doc?.model) entries.push(...parseBib(doc.model.getValue()));
     }
     ctx.state.bibEntries = entries;
+    ctx.refs?.refreshMarkers();
     return;
   }
   for (const file of ctx.state.assets.bib || []) {
@@ -1284,7 +1324,7 @@ async function refreshBibEntries() {
     if (res.ok && res.text) entries.push(...parseBib(res.text));
   }
   ctx.state.bibEntries = entries;
-  if (ctx.state.settings.editor.spellcheck) void 0;
+  ctx.refs?.refreshMarkers();
 }
 
 async function refreshTexInfo() {
@@ -1398,6 +1438,7 @@ function openReader(path, opts = {}) {
   $('#app')?.classList.add('reader-active');
   const reader = ctx.readers.open(path, opts);
   renderTabs();
+  ctx.emit('doc:active', { path });
   ctx.sidebar.refreshLive();
   return reader;
 }
@@ -1439,6 +1480,17 @@ function activateTab(path) {
 }
 
 /* ---------------------------------------------------------------- documents */
+/** A picture from the file tree, shown in a dialog (figures are not edited in Folio). */
+function showImage(path, src, subtitle, name = baseName(path)) {
+  ctx.dialogs.modal({
+    title: name,
+    width: 760,
+    subtitle,
+    iconName: 'image',
+    body: `<div class="image-preview"><img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" /></div>`
+  });
+}
+
 async function openDocument(path, opts = {}) {
   const generation = previewGeneration;
   if (!path) return;
@@ -1446,20 +1498,11 @@ async function openDocument(path, opts = {}) {
     const res = await api.overleaf.liveFetchFile(path);
     if (!res?.ok) return toast({ type: 'error', title: '无法加载云端文件', body: res?.error || '' });
     if (/\.pdf$/i.test(path)) return openPdf(res.localPath);
-    ctx.dialogs.modal({
-      title: res.name || baseName(path),
-      width: 760,
-      subtitle: 'Overleaf 云端图片预览',
-      body: `<div style="display:flex;justify-content:center;align-items:center;max-height:70vh;overflow:auto"><img src="${escapeHtml(api.assetUrl(res.localPath))}" alt="${escapeHtml(res.name || '')}" style="max-width:100%;max-height:66vh;object-fit:contain" /></div>`
-    });
-    return;
+    return showImage(path, api.assetUrl(res.localPath), 'Overleaf 云端图片预览', res.name);
   }
   if(/\.pdf$/i.test(path))return openPdf(path, opts);
-  if (!/\.(tex|ltx|sty|cls|bib|md|txt|cfg|def|dtx|ins|json|latexmkrc|bst)$/i.test(path) && extOf(path)) {
-    if (['png', 'jpg', 'jpeg', 'pdf', 'gif', 'svg', 'webp', 'eps'].includes(extOf(path))) {
-      return toast({ type: 'info', title: '二进制文件', body: baseName(path) + ' 无法在编辑器中打开' });
-    }
-  }
+  if (IMAGE_EXT.has(extOf(path).toLowerCase())) return showImage(path, api.assetUrl(path), '图片预览');
+  if (/\.eps$/i.test(path)) return toast({ type: 'info', title: 'EPS 图片无法直接预览', body: `${baseName(path)} 编译后可在 PDF 中查看` });
   let doc = ctx.state.docs.get(path);
   if (!doc) {
     if (isOverleafLivePath(path)) {
@@ -1521,6 +1564,7 @@ async function openDocument(path, opts = {}) {
   leaveReader();
   ctx.state.activePath = path;
   ctx.editor.attach(doc, doc.viewState);
+  ctx.emit('doc:active', { path });
   setEmptyState(false);
   renderTabs();
   renderBreadcrumbs();
@@ -1844,8 +1888,50 @@ async function openPreviewOnLoad(generation = previewGeneration) {
   }
 }
 
+/**
+ * The document a build typesets: the file asked for or the open one when it is a complete
+ * document of its own (or names one with `% !TeX root`); otherwise the project's main document.
+ */
+async function compileTarget(opts = {}) {
+  const root = ctx.state.project.rootFile || '';
+  const want = opts.file || ctx.state.activePath || '';
+  if (!/\.(tex|ltx)$/i.test(want) || !isPathInside(want, ctx.state.project.root)) return root;
+  if (samePath(want, root)) return root;
+  const doc = ctx.state.docs.get(want);
+  const text = doc?.model ? doc.model.getValue() : ((await api.fs.read(want).catch(() => null))?.text || '');
+  const named = texRoot(text);
+  if (named) {
+    // Build the path with the open file's own separator, so a Windows path stays C:\…\main.tex.
+    const sep = want.includes('\\') ? '\\' : '/';
+    const joined = /^([a-zA-Z]:)?[\\/]/.test(named) ? named : `${want.replace(/[\\/][^\\/]+$/, '')}/${named}`;
+    const lead = /^[\\/]{2}/.test(joined) ? sep + sep : /^[\\/]/.test(joined) ? sep : '';
+    const parts = [];
+    for (const seg of joined.split(/[\\/]/)) {
+      if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg);
+    }
+    const full = lead + parts.join(sep);
+    // `% !TeX root = ../Main.tex` that names the current main document (any case or slash style) is not a switch.
+    if (samePath(full, root)) return root;
+    const st = await api.fs.stat(full).catch(() => null);
+    return st?.ok && !st.dir && isPathInside(full, ctx.state.project.root) ? full : root;
+  }
+  return isStandaloneDocument(text) ? want : root;
+}
+
+/** Make `file` the project's main document before building it, and show its last PDF meanwhile. */
+async function switchRootForBuild(file) {
+  resetProjectPreview();
+  await api.project.setRootFile(file);
+  ctx.state.project.rootFile = file;
+  $('#sbRootName').textContent = baseName(file);
+  ctx.sidebar.renderTree?.();
+  previewSuspended = false;
+  await loadCachedPreview(previewGeneration);
+  toast({ type: 'info', title: '编译当前文档', body: `主文档已切换为 ${baseName(file)}`, timeout: 2200 });
+}
+
 async function runBuild(opts = {}) {
-  const generation = previewGeneration;
+  let generation = previewGeneration;
   if (buildPreparing || ctx.state.build.running) return;
   if (ctx.state.overleafLive?.active) {
     if (opts.live) return;
@@ -1883,6 +1969,11 @@ async function runBuild(opts = {}) {
   if ((opts.live || opts.background) && !ctx.state.project.rootFile) return;
   buildPreparing = true;
   try {
+    const target = await compileTarget(opts);
+    if (target && !samePath(target, ctx.state.project.rootFile)) {
+      await switchRootForBuild(target);
+      generation = previewGeneration;
+    }
     if (!Object.values(ctx.state.texInfo?.engines || {}).some(Boolean)) {
       const res = await api.tex.refresh();
       ctx.state.texInfo = res;
@@ -1898,7 +1989,7 @@ async function runBuild(opts = {}) {
     buildStartedAt = Date.now();
     setBuildStatus('building', '编译中…');
     ctx.preview.setBusy(true);
-    const res = await api.build.run({ file: ctx.state.activePath, live: !!opts.live, background: !!opts.background });
+    const res = await api.build.run({ file: ctx.state.project.rootFile || ctx.state.activePath, live: !!opts.live, background: !!opts.background });
     if (generation !== previewGeneration) return;
     if (res?.needsProjectBuild) {
       ctx.preview.setBusy(false);
@@ -1964,6 +2055,7 @@ function setBuildStatus(state, text) {
   ctx.state.build.state = state;
   ctx.state.build.running = state === 'running';
   if (state !== 'running') ctx.state.build.stopping = false;
+  document.documentElement.toggleAttribute('data-building', state === 'running');
   const sb = $('#sbBuild');
   const dot = $('#sbDot');
   const label = $('#sbBuildText');
@@ -2779,11 +2871,16 @@ ctx.app = {
   stopBuild,
   cleanBuild,
   toggleProblems,
-  setEngine: (engine) => {
+  setEngine: async (engine) => {
+    const program = await rootProgram();
+    if (program && program !== engine) {
+      toast({ type: 'warn', title: '主文档指定了编译引擎', body: `开头的 % !TeX program = ${ENGINE_LABELS[program] || program} 优先于这里的选择。要改用 ${ENGINE_LABELS[engine] || engine}，请修改或删除那一行。`, timeout: 5200 });
+      return;
+    }
     api.settings.set('build.engine', engine);
     ctx.state.settings.build.engine = engine;
     ctx.ribbon.refresh();
-    toast({ type: 'info', title: '编译引擎已切换', body: engine });
+    toast({ type: 'info', title: '编译引擎已切换', body: ENGINE_LABELS[engine] || engine });
     if (ctx.state.project.root) ctx.cmd('build.run');
   },
   runLint,

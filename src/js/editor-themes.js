@@ -1,6 +1,7 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.main';
 import { claudeEditorColors, claudeSyntax } from './claude-editor.js';
 import { appleEditorColors, appleSyntax } from './apple-editor.js';
+import { geminiEditorColors, geminiSyntax } from './gemini-editor.js';
 function cssVar(name, fallback) {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return v || fallback;
@@ -10,9 +11,11 @@ export function defineThemes() {
   const accent = cssVar('--accent', '#8b7cf8');
   const claude = claudeEditorColors();
   const apple = claude ? null : appleEditorColors();
+  const gemini = claude || apple ? null : geminiEditorColors();
   const defineTheme = (name, theme) => {
     if (claude && (name === 'folio-light' || name === 'folio-dark')) theme = { ...theme, rules: claudeSyntax(theme.base === 'vs-dark'), colors: { ...theme.colors, ...claude } };
     else if (apple && (name === 'folio-light' || name === 'folio-dark')) theme = { ...theme, rules: appleSyntax(theme.base === 'vs-dark'), colors: { ...theme.colors, ...apple } };
+    else if (gemini && (name === 'folio-light' || name === 'folio-dark')) theme = { ...theme, rules: geminiSyntax(theme.base === 'vs-dark'), colors: { ...theme.colors, ...gemini } };
     monaco.editor.defineTheme(name, theme);
   };
   defineTheme('folio-dark', {

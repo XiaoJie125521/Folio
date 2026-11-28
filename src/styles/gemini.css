@@ -1,0 +1,61 @@
+/* ============================================================================
+   Folio · Gemini palette
+
+   Colours only; shapes, type and layout come from system.css, the same as
+   the Apple and Claude palettes. After Google's Gemini web app (Material 3
+   tokens): a cool blue-grey window, white cards, #1F1F1F text, Google blue
+   #0B57D0. Dark: #131314 window with #1E1F20 cards, light blue #A8C7FA.
+   The sparkle gradient (blue → purple → rose) appears only where the
+   design system allows a gradient: half of the welcome title.
+   ========================================================================== */
+
+html[data-style="gemini"][data-theme="light"] {
+  --bg: #f0f4f9; --bg-blur: rgba(240, 244, 249, 0.86);
+  --surface-1: #ffffff; --surface-2: #f0f4f9; --surface-3: #e9eef6; --surface-4: #dde3ea;
+  --fill: #e9eef6; --fill-strong: #dde3ea;
+  --inset: #ffffff;
+  --border: #e1e3e1; --border-strong: #c4c7c5; --border-soft: rgba(31, 31, 31, 0.08);
+  --text: #1f1f1f; --text-2: #444746; --text-3: #5f6368; --text-4: #686b6e;
+  --accent: #0b57d0; --accent-2: #0b57d0; --accent-ink: #ffffff; --accent-hover: #0842a0;
+  --success: #146c2e; --success-soft: rgba(30, 142, 62, 0.14);
+  --warn: #8c4a00; --warning: #8c4a00; --warn-soft: rgba(249, 171, 0, 0.18);
+  --danger: #b3261e; --danger-soft: rgba(179, 38, 30, 0.1);
+  --info: #0b57d0;
+  --paper: #ffffff;
+  --editor-bg: #ffffff; --editor-gutter: #ffffff;
+  --preview-canvas: #eef2f8;
+  /* the Gemini sparkle gradient */
+  --hero-gradient: linear-gradient(90deg, #4285f4 0%, #9b72cb 55%, #d96570 100%);
+  /* solid tones for the code editor */
+  --gemini-line: #f3f6fb; --gemini-selection: #d3e3fd; --gemini-list: #e9eef6;
+}
+
+html[data-style="gemini"][data-theme="dark"] {
+  --bg: #131314; --bg-blur: rgba(19, 19, 20, 0.86);
+  --surface-1: #1e1f20; --surface-2: #1b1c1d; --surface-3: #282a2c; --surface-4: #333537;
+  --fill: #282a2c; --fill-strong: #333537;
+  --inset: #282a2c;
+  --border: #333537; --border-strong: #444746; --border-soft: rgba(227, 227, 227, 0.08);
+  --text: #e3e3e3; --text-2: #c4c7c5; --text-3: #a3a7aa; --text-4: #8e918f;
+  --accent: #a8c7fa; --accent-2: #a8c7fa; --accent-ink: #062e6f; --accent-hover: #c2d7fb;
+  --success: #6dd58c; --success-soft: rgba(109, 213, 140, 0.16);
+  --warn: #fdd663; --warning: #fdd663; --warn-soft: rgba(253, 214, 99, 0.14);
+  --danger: #f2b8b5; --danger-soft: rgba(242, 139, 130, 0.16);
+  --info: #a8c7fa;
+  --paper: #ffffff;
+  --editor-bg: #1e1f20; --editor-gutter: #1e1f20;
+  --preview-canvas: #18191a;
+  --hero-gradient: linear-gradient(90deg, #4285f4 0%, #9b72cb 55%, #d96570 100%);
+  --gemini-line: #242527; --gemini-selection: #2c4570; --gemini-list: #282a2c;
+}
+
+/* settings: theme thumbnails in this palette */
+html[data-style="gemini"] .theme-swatch.light { background: #f0f4f9; }
+html[data-style="gemini"] .theme-swatch.light span:nth-child(1) { background: #ffffff; border: 0; }
+html[data-style="gemini"] .theme-swatch.light span:nth-child(2) { background: #0b57d0; }
+html[data-style="gemini"] .theme-swatch.light span:nth-child(3) { background: #c4c7c5; }
+html[data-style="gemini"] .theme-swatch.dark { background: #131314; }
+html[data-style="gemini"] .theme-swatch.dark span:nth-child(1) { background: #1e1f20; border: 0; }
+html[data-style="gemini"] .theme-swatch.dark span:nth-child(2) { background: #a8c7fa; }
+html[data-style="gemini"] .theme-swatch.dark span:nth-child(3) { background: #444746; }
+html[data-style="gemini"] .theme-swatch.system { background: linear-gradient(120deg, #f0f4f9 0 50%, #131314 50% 100%); }

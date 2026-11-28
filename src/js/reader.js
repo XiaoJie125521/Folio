@@ -103,6 +103,7 @@ export class PdfReader extends PreviewController {
     const q = (r) => root.querySelector(`[data-r="${r}"]`);
     this.q = q;
     this.stage = root.querySelector('.reader-stage');
+    this.bindPinchZoom();
     this.placeholder = root.querySelector('.preview-placeholder');
     this.progress = root.querySelector('.preview-progress');
     this.zoomLabel = q('zoom');

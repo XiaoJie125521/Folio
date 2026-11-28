@@ -71,6 +71,7 @@ export function createCommands() {
   register({ id: 'view.toggleSidebar', title: '折叠 / 展开侧边栏', group: '视图', icon: 'panel-left', keys: 'Ctrl+Alt+1', run: () => ctx.app.toggleSidebar() });
   register({ id: 'view.toggleRibbon', title: '显示 / 隐藏格式工具栏', group: '视图', icon: 'type', run: () => ctx.app.toggleRibbon() });
   register({ id: 'view.togglePreview', title: '折叠 / 展开 PDF 预览', group: '视图', icon: 'panel-right', keys: 'Ctrl+Alt+2', run: () => ctx.app.togglePreview() });
+  register({ id: 'view.toggleVisualMode', title: '切换可视模式', group: '视图', icon: 'eye', run: async () => { const on = await ctx.visual?.toggle(); toast({ type: 'info', title: on ? '可视模式已开启' : '可视模式已关闭', body: on ? '光标所在行显示源码，其余行显示符号和格式' : '', timeout: 1800 }); ctx.ribbon?.refresh?.(); } });
   register({ id: 'view.toggleWordWrap', title: '切换自动换行', group: '视图', icon: 'wrap', keys: 'Alt+Z', run: () => ctx.app.toggleWordWrap() });
   register({ id: 'view.livePreview', title: '开关自动编译', group: '视图', icon: 'eye', run: () => ctx.app.toggleLivePreview() });
   register({ id: 'view.toggleTheme', title: '切换昼 / 夜主题', group: '视图', icon: 'moon', keys: 'Ctrl+Shift+L', run: () => ctx.app.toggleTheme() });
@@ -122,6 +123,18 @@ export function createCommands() {
   register({ id: 'insert.image', title: '插入图片', group: '插入', icon: 'image', run: () => ctx.dialogs.openImageDialog() });
   register({ id: 'insert.imageData', title: '插入剪贴板图片', group: '插入', icon: 'image', hidden: true, run: (dataUrl, source) => ctx.dialogs.openImageDialog({ dataUrl, source }) });
   register({ id: 'insert.table', title: '插入表格', group: '插入', icon: 'table', run: () => ctx.dialogs.openTableWizard() });
+  register({ id: 'insert.quiver', title: '画交换图（quiver → tikz-cd）', group: '插入', icon: 'branch', run: () => ctx.quiver?.open() });
+  for (const [id, title, icon] of [
+    ['insertColLeft', '表格：在左侧插入列', 'plus'], ['insertColRight', '表格：在右侧插入列', 'plus'], ['insertRow', '表格：在下方插入行', 'plus'],
+    ['deleteCol', '表格：删除当前列', 'trash'], ['moveColLeft', '表格：当前列左移', 'chevron-left'], ['moveColRight', '表格：当前列右移', 'chevron-right'],
+    ['align', '表格：对齐各列 &', 'wand']
+  ]) register({ id: `table.${id}`, title, group: '表格', icon, run: () => ctx.editor?.tableCommand(id) });
+  register({ id: 'review.track', title: '开始记录修订', group: '审阅', icon: 'history', run: () => ctx.review?.start() });
+  register({ id: 'review.stopTrack', title: '停止记录并写入修订标记', group: '审阅', icon: 'square-pen', run: () => ctx.review?.stop() });
+  register({ id: 'review.discardTrack', title: '停止记录（不写标记）', group: '审阅', icon: 'close', run: () => ctx.review?.stop({ discard: true }) });
+  register({ id: 'review.open', title: '审阅修订…', group: '审阅', icon: 'check', run: () => ctx.review?.review() });
+  register({ id: 'review.comment', title: '添加批注…', group: '审阅', icon: 'message', run: () => ctx.review?.comment() });
+  register({ id: 'editor.renameLabel', title: '重命名标签（全项目）', group: '编辑', icon: 'pencil', keys: 'F2', run: () => { ctx.editor?.editor?.focus(); ctx.editor?.editor?.trigger('folio', 'editor.action.rename'); } });
     register({ id: 'insert.code', title: '插入代码块', group: '插入', icon: 'code', run: () => ctx.dialogs.openCodeDialog('code') });
     register({ id: 'insert.algorithm', title: '插入伪代码块', group: '插入', icon: 'algorithm', run: () => ctx.dialogs.openCodeDialog('algorithm') });
   register({ id: 'insert.cite', title: '插入文献引用', group: '插入', icon: 'book', keys: 'Ctrl+Shift+C', run: (key) => ctx.dialogs.openCitePicker(key) });

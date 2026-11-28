@@ -37,6 +37,27 @@ function childPath(dir, name) {
   return full;
 }
 
+const TEMP_RE = /\.folio-tmp-[0-9a-z]+$/;
+/**
+ * Save by writing a temp file next to the target and renaming it over the original.
+ * A compile that is reading the file keeps the old copy whole instead of getting the first
+ * 4 KB of the old text and the rest of the new one. Falls back to an in-place write when
+ * the rename is refused (a locked file on Windows, a read-only folder).
+ */
+async function writeAtomic(full, text) {
+  const target = await fsp.realpath(full).catch(() => full);
+  const tmp = path.join(path.dirname(target), `.${path.basename(target)}.folio-tmp-${process.pid.toString(36)}${Date.now().toString(36)}`);
+  try {
+    const mode = await fsp.stat(target).then((st) => st.mode & 0o7777).catch(() => null);
+    await fsp.writeFile(tmp, text, 'utf8');
+    if (mode != null) await fsp.chmod(tmp, mode).catch(() => {});
+    await fsp.rename(tmp, target);
+  } catch {
+    await fsp.rm(tmp, { force: true }).catch(() => {});
+    await fsp.writeFile(target, text, 'utf8');
+  }
+}
+
 class ProjectService extends EventEmitter {
   constructor(store, appDir) {
     super();
@@ -169,6 +190,7 @@ class ProjectService extends EventEmitter {
         if (!filename) return;
         const name = String(filename);
         if (/(^|[\\/])(\.git|\.folio|node_modules|\.latex_cache|\.build|dist|release)([\\/]|$)/.test(name)) return;
+        if (TEMP_RE.test(name)) return;
         clearTimeout(this._pending);
         this._pending = setTimeout(() => {
           this.emit('changed', { file: path.join(this.root, name) });
@@ -250,7 +272,7 @@ class ProjectService extends EventEmitter {
   async write(file, text) {
     const full = path.isAbsolute(file) ? file : this.safePath(file);
     await fsp.mkdir(path.dirname(full), { recursive: true });
-    await fsp.writeFile(full, text, 'utf8');
+    await writeAtomic(full, text);
     return { path: full, mtime: (await fsp.stat(full)).mtimeMs };
   }
 

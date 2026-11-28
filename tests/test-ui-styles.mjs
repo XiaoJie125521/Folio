@@ -25,6 +25,9 @@ for (const old of ['studio', 'endfield', 'something-else']) {
   assert.ok(!('endfieldTipShown' in (store.get('ui') || {})));
 }
 assert.equal(profile({ appearance: { uiStyle: 'apple' } }).get('appearance.uiStyle'), 'apple');
+assert.equal(profile({ appearance: { uiStyle: 'gemini' } }).get('appearance.uiStyle'), 'gemini', 'the Gemini palette is kept');
+assert.equal(profile({}).get('appearance.effects'), 'full', 'theme effects are on by default');
+assert.equal(profile({ appearance: { effects: 'off' } }).get('appearance.effects'), 'off', 'turning theme effects off is kept');
 
 /* ----- the online update check is gone, and so are its saved settings */
 assert.ok(!('autoCheckUpdates' in DEFAULT_SETTINGS.general) && !('lastUpdateCheck' in DEFAULT_SETTINGS.general));

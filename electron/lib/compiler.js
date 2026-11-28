@@ -11,6 +11,7 @@ const crypto = require('node:crypto');
 const { run, killTree } = require('./run');
 const { rasterPdf, rasterIdentity } = require('./pdf-raster');
 const { codeEnvironment, mintedEnabled } = require('./code-tools');
+const { texProgram } = require('./tex-magic');
 
 const AUX_EXT = new Set([
   '.aux', '.log', '.out', '.toc', '.lof', '.lot', '.synctex.gz', '.synctex', '.bbl', '.blg',
@@ -284,7 +285,9 @@ class Compiler {
     if (!rootFile || !fs.existsSync(rootFile)) return { ok: false, error: '未找到主文档（含 \\documentclass 的 .tex 文件）' };
     const projectRoot = this.root;
     const revision = this.project.revision;
-    const engine = options.engine || this.store.get('build.engine', 'xelatex');
+    // A `% !TeX program = …` line in the root document beats the global engine setting.
+    const magicEngine = options.engine ? '' : texProgram(await fsp.readFile(rootFile, 'utf8').catch(() => ''));
+    const engine = options.engine || magicEngine || this.store.get('build.engine', 'xelatex');
     const rootDir = path.dirname(rootFile);
     const recipe = this.store.get('build.recipe', 'auto');
     const findRc = dir => ['.latexmkrc', 'latexmkrc'].map(name => path.join(dir,name))
@@ -330,8 +333,8 @@ class Compiler {
     this.running = true;
     this.startedAt = started;
 
-    send('build:status', { state: 'running', engine, rootFile, jobname, pass: 0 });
-    send('build:log', { chunk: `\n€ Folio 编译开始 · ${engine} · ${path.basename(rootFile)}\n`, reset: true });
+    send('build:status', { state: 'running', engine, engineSource: magicEngine ? 'magic' : 'settings', rootFile, jobname, pass: 0 });
+    send('build:log', { chunk: `\n€ Folio 编译开始 · ${engine}${magicEngine ? '（文档 % !TeX program 指定）' : ''} · ${path.basename(rootFile)}\n`, reset: true });
 
     const env = codeEnvironment(this.store, this.tex.env || {});
     if (this.store.get('build.autoInstallMissing', 'ask') === 'auto') env.MIKTEX_AUTOINSTALL = '1';
@@ -339,6 +342,9 @@ class Compiler {
     if (mintedEnabled(this.store, this.root) && !extra.includes('-shell-escape')) extra.push('-shell-escape');
     const maxRuns = Math.max(1, Number(this.store.get('build.maxRuns', 3)) || 3);
     const timeout = Math.max(20, Number(this.store.get('build.timeout', 180)) || 180) * 1000;
+    // A TeX run that prints nothing for this long is stuck (TeX prints at least a page number per page).
+    const stallSeconds = Number(this.store.get('build.stallTimeout', 90));
+    const stallTimeout = stallSeconds > 0 ? Math.max(20, stallSeconds) * 1000 : 0;
     const results = [];
     let code = 0;
     let timedOut = false;
@@ -353,6 +359,8 @@ class Compiler {
         cwd,
         env: stepEnv,
         timeout,
+        idleTimeout: stallTimeout,
+        idleGrace: (tail) => /luaotfload[^\n]*(?:db|database|names)[^\n]*$|fc-cache|Generating|mktex(?:pk|tfm|fmt)/i.test(tail.slice(-600)) ? Math.max(timeout, stallTimeout) : 0,
         outFile,
         onSpawn: (child) => { this.childPid = child.pid; },
         onChunk: (chunk) => send('build:log', { chunk })
@@ -360,7 +368,9 @@ class Compiler {
       transcript += res.output;
       code = res.code;
       timedOut = res.timedOut;
-      const step = { exe: path.basename(exe), args, code: res.code, timedOut: res.timedOut, detail: (res.output || '').trim().slice(-6000), pass: passLabel };
+      const step = { exe: path.basename(exe), args, code: res.code, timedOut: res.timedOut, stalled: res.stalled, detail: (res.output || '').trim().slice(-6000), pass: passLabel };
+      if (res.stalled) send('build:log', { chunk: `\n■ ${path.basename(exe)} ${Math.round(stallTimeout / 1000)} 秒没有任何输出，判断为卡死，已终止\n` });
+      else if (res.timedOut) send('build:log', { chunk: `\n■ ${path.basename(exe)} 超过 ${Math.round(timeout / 1000)} 秒，已终止\n` });
       results.push(step);
       this.childPid = 0;
       checkCancelled();
@@ -454,7 +464,7 @@ class Compiler {
       if (failedStep) {
         problems.unshift({
           severity:'error', file:rootFile, line:0, source:'folio',
-          message: failedStep.timedOut ? `${failedLabel} 编译超时` : `${failedLabel} 退出（${failedStep.code}）`,
+          message: failedStep.stalled ? `${failedLabel} 长时间无输出，已终止（可能陷入死循环）` : failedStep.timedOut ? `${failedLabel} 编译超时，已终止` : `${failedLabel} 退出（${failedStep.code}）`,
           detail: [failedStep.detail, failedLabel === 'Biber' && projectRc && !latexmk
             ? '未检测到 latexmk。安装后，自动编译可读取项目的 latexmkrc。' : ''].filter(Boolean).join('\n')
         });
@@ -940,7 +950,8 @@ class Compiler {
       if (m) m[1].split(',').forEach((p) => { if (p.trim() && !packages.includes(p.trim())) packages.push(p.trim()); });
     }
     const usesCJK = /ctexart|ctex|xeCJK|CJKutf8|luatexja/.test(pre);
-    const value = { originalPreamble, dependencyPreamble, preamble, safePreamble, essentialPreamble, essentialMathPreamble, essentialTablePreamble, essentialTikzPreamble, engine: usesCJK ? 'xelatex' : this.store.get('build.engine', 'xelatex'), packages, usesCJK, rootDir };
+    const program = texProgram(text);
+    const value = { originalPreamble, dependencyPreamble, preamble, safePreamble, essentialPreamble, essentialMathPreamble, essentialTablePreamble, essentialTikzPreamble, engine: program && program !== 'latexmk' ? program : usesCJK ? 'xelatex' : this.store.get('build.engine', 'xelatex'), program, packages, usesCJK, rootDir };
     this._preCache = { root: rootFile, at: now, value };
     return value;
   }
@@ -949,14 +960,14 @@ class Compiler {
   async snippet({ code, kind = 'math', scale = 2, displayMode = false, rootText, rootFile: expectedRoot }) {
     const projectRoot=this.root, rootFile=this.project.rootFile;
     if(expectedRoot && expectedRoot!==rootFile)return {ok:false,cancelled:true,error:'项目已切换'};
-    const configuredEngine = this.store.get('build.engine', 'xelatex');
+    const body = String(code || '').trim().replace(/\\qedhere\b/g, '');
+    if (!body) return { ok: false, error: '空内容' };
+    const { originalPreamble, dependencyPreamble, preamble, safePreamble, essentialMathPreamble, essentialTablePreamble, essentialTikzPreamble, program } = await this.extractPreamble(rootText, rootFile);
+    const configuredEngine = program && program !== 'latexmk' ? program : this.store.get('build.engine', 'xelatex');
     const engineName = ['pdflatex', 'xelatex', 'lualatex'].includes(configuredEngine) ? configuredEngine : 'xelatex';
     const exe = this.tex.get(engineName) || this.tex.get('xelatex') || this.tex.get('pdflatex');
     if (!exe) return { ok: false, error: '未检测到 LaTeX 引擎，无法渲染预览' };
     if (!this.tex.get('pdftoppm') && !this.tex.get('pdftocairo') && !this.tex.get('mgs')) return { ok: false, error: '未检测到 PDF 渲染工具（Poppler / Ghostscript），无法渲染预览' };
-    const body = String(code || '').trim().replace(/\\qedhere\b/g, '');
-    if (!body) return { ok: false, error: '空内容' };
-    const { originalPreamble, dependencyPreamble, preamble, safePreamble, essentialMathPreamble, essentialTablePreamble, essentialTikzPreamble } = await this.extractPreamble(rootText, rootFile);
     const hash = crypto.createHash('sha1').update(rasterIdentity(this.tex) + '|' + engineName + '|' + kind + '|' + body + '|' + originalPreamble + '|' + dependencyPreamble + '|' + scale + '|' + displayMode).digest('hex').slice(0, 16);
     const outDir = path.join(await this.resolveCacheDir(projectRoot), 'snippets');
     await fsp.mkdir(outDir, { recursive: true });
@@ -1111,7 +1122,9 @@ class Compiler {
     // latexdiff writes to stdout, which our runner captured in its log file
     if (res.code !== 0 || !res.output.trim()) return { ok: false, error: res.output.slice(-1500) || 'latexdiff 执行失败' };
     await fsp.writeFile(diffTex, res.output, 'utf8');
-    const engineName = this.store.get('build.engine', 'xelatex') === 'pdflatex' ? 'pdflatex' : this.store.get('build.engine', 'xelatex');
+    const program = texProgram(await fsp.readFile(fileB, 'utf8').catch(() => ''));
+    const configured = program || this.store.get('build.engine', 'xelatex');
+    const engineName = ['pdflatex', 'xelatex', 'lualatex'].includes(configured) ? configured : 'xelatex';
     const exe = this.tex.get(engineName) || this.tex.get('xelatex');
     const built = await run(exe, ['-interaction=nonstopmode', '-output-directory=' + cache, path.basename(diffTex)], {
       cwd: this.root, env: this.tex.env, timeout: 180000

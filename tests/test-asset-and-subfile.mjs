@@ -8,7 +8,7 @@ import {
   matchGraphicsAtOffset,
   resolveAssetPath
 } from '../src/js/asset-resolver.js';
-import { isPathInside } from '../src/js/util.js';
+import { isPathInside, samePath } from '../src/js/util.js';
 
 const require = createRequire(import.meta.url);
 const { resolveOpenTarget } = require('../electron/lib/open-target');
@@ -125,6 +125,16 @@ const { resolveOpenTarget } = require('../electron/lib/open-target');
   assert.equal(isPathInside('/proj/chapter/../main.tex', '/proj'), true);
   assert.equal(isPathInside('C:\\Work\\Thesis\\chapter\\ch1.tex', 'C:\\Work\\Thesis'), true);
   assert.equal(isPathInside('C:\\Work\\Thesis2\\chapter\\ch1.tex', 'C:\\Work\\Thesis'), false);
+}
+
+// 4b. samePath: `% !TeX root` resolved with other slashes or case is still the current main document
+{
+  assert.equal(samePath('C:/Work/Thesis/main.tex', 'C:\\Work\\Thesis\\main.tex'), true);
+  assert.equal(samePath('c:\\work\\thesis\\Main.tex', 'C:\\Work\\Thesis\\main.tex'), true);
+  assert.equal(samePath('C:\\Work\\Thesis\\chapter\\..\\main.tex', 'C:\\Work\\Thesis\\main.tex'), true);
+  assert.equal(samePath('/proj/main.tex', '/proj/main.tex'), true);
+  assert.equal(samePath('/proj/other.tex', '/proj/main.tex'), false);
+  assert.equal(samePath('', '/proj/main.tex'), false);
 }
 
 // 5. resolveOpenTarget for chapter subfiles with custom-named root and subfiles class

@@ -12,9 +12,11 @@ function applyBootAppearance() {
   const theme = params.get('bootTheme');
   if (!style && !theme) return true;
   if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
-  if (style === 'claude' || style === 'apple') root.dataset.style = style;
+  if (style === 'claude' || style === 'apple' || style === 'gemini') root.dataset.style = style;
   if (params.get('bootCompact') === '1') root.setAttribute('data-compact', '');
   if (params.get('bootReduceMotion') === '1') root.setAttribute('data-reduce-motion', '1');
+  const effects = params.get('bootEffects');
+  if (effects === 'full' || effects === 'subtle' || effects === 'off') root.dataset.effects = effects;
   return true;
 }
 
@@ -129,7 +131,7 @@ const api = {
     onAccent: (cb) => on('system:accent', cb)
   },
   theme: {
-    native: (dark) => invoke('theme:native', dark)
+    native: (pref) => invoke('theme:native', pref)
   },
 
   dialog: {
@@ -169,6 +171,16 @@ const api = {
     readImage: () => invoke('clipboard:readImage'),
     writeText: (text) => invoke('clipboard:writeText', text),
     readText: () => invoke('clipboard:readText')
+  },
+
+  grammar: {
+    status: () => invoke('grammar:status'),
+    update: (file, text) => invoke('grammar:update', file, text),
+    close: (file) => invoke('grammar:close', file),
+    codeActions: (file, diagnostic) => invoke('grammar:codeActions', file, diagnostic),
+    restart: () => invoke('grammar:restart'),
+    onDiagnostics: (cb) => on('grammar:diagnostics', cb),
+    onStatus: (cb) => on('grammar:status', cb)
   },
 
   build: {

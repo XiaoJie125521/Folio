@@ -203,6 +203,7 @@ export function createRibbon() {
       { label: '删除线 \\sout', icon: 'strike', onClick: () => ctx.cmd('format.strike') },
       { label: '行内公式 \\displaystyle 化', icon: 'display-math', onClick: () => ctx.cmd('format.displaystyle') },
       { label: '自动换行', icon: 'wrap', key: 'Alt+Z', checked: check(ctx.state.settings?.editor?.wordWrap), onClick: () => ctx.cmd('view.toggleWordWrap') },
+      { label: '可视模式', icon: 'eye', checked: check(ctx.state.settings?.editor?.visualMode), onClick: () => ctx.cmd('view.toggleVisualMode') },
       { separator: true },
       { label: '模板中心', icon: 'layers', onClick: () => ctx.dialogs.openTemplates() },
       { label: '文献管理器（.bib）', icon: 'book', onClick: () => ctx.dialogs.openBibManager() },
@@ -210,7 +211,14 @@ export function createRibbon() {
       { separator: true },
       { label: 'Markdown 预览与导出', icon: 'code', onClick: () => ctx.dialogs.openMarkdownTools() },
       { label: ctx.state.overleafLive?.active ? 'LaTeXdiff 对比导出（仅本地）' : 'LaTeXdiff 对比导出', icon: 'code', disabled: Boolean(ctx.state.overleafLive?.active), onClick: () => ctx.cmd('export.latexdiff') },
+      { label: '交换图（quiver）…', icon: 'branch', onClick: () => ctx.cmd('insert.quiver') },
       { label: '批注（todonotes）', icon: 'message', onClick: () => ctx.app.insertTodo() },
+      { group: '审阅' },
+      ctx.review?.isRecording()
+        ? { label: '停止记录并写入修订标记', icon: 'square-pen', onClick: () => ctx.cmd('review.stopTrack') }
+        : { label: '开始记录修订', icon: 'history', onClick: () => ctx.cmd('review.track') },
+      { label: '审阅修订…', icon: 'check', onClick: () => ctx.cmd('review.open') },
+      { label: '添加批注（changes）…', icon: 'message', onClick: () => ctx.cmd('review.comment') },
       { separator: true },
       { label: '快捷键一览', icon: 'keyboard', onClick: () => ctx.dialogs.openShortcuts() },
       { label: '关于 Folio', icon: 'info', onClick: () => ctx.cmd('help.about') }

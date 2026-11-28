@@ -10,6 +10,10 @@ import { monaco } from './editor.js';
 import {
   $, $$, el, icon, escapeHtml, openMenu, toast, copyText, joinPath, baseName, extOf, formatBytes, timeAgo, debounce, fileIcon } from './util.js';
 import { SYMBOL_GROUPS, toSnippet, symbolPreviewHtml } from './symbols.js';
+import { strokeShape, rank, buildTemplates } from './handwrite.js';
+
+/** Symbols that are not in the palette tabs but people often look up by drawing. */
+const HANDWRITE_EXTRAS = [['\\mathbb{R}', 'ℝ'], ['\\mathbb{N}', 'ℕ'], ['\\mathbb{Z}', 'ℤ'], ['\\mathbb{Q}', 'ℚ'], ['\\mathbb{C}', 'ℂ'], ['\\ell', 'ℓ'], ['\\hbar', 'ℏ'], ['\\aleph', 'ℵ'], ['\\Re', 'ℜ'], ['\\Im', 'ℑ'], ['\\wp', '℘'], ['\\checkmark', '✓'], ['\\dagger', '†'], ['\\ddagger', '‡'], ['\\S', '§'], ['\\P', '¶'], ['\\varnothing', '∅'], ['\\top', '⊤'], ['\\bot', '⊥'], ['\\models', '⊨'], ['\\vdash', '⊢'], ['\\sharp', '♯'], ['\\flat', '♭'], ['\\natural', '♮'], ['\\clubsuit', '♣'], ['\\heartsuit', '♡'], ['\\spadesuit', '♠'], ['\\diamondsuit', '♢']];
 import { TEMPLATES, buildWizardDocument, NEW_PROJECT_DEFAULTS } from './templates.js';
 import { parseBib, entryToBibtex, emptyEntry, suggestKey, formatAuthors } from './bib.js';
 import { renderMarkdown, mdToLatex } from './markdown.js';
@@ -823,6 +827,7 @@ export function createDialogs() {
     const body = `
       <div class="symbol-layout">
         <div class="symbol-tabs" id="symbolTabs">
+          <button data-group="draw" class="${active === 'draw' ? 'active' : ''}">手写查找</button>
           ${SYMBOL_GROUPS.map((g) => `<button data-group="${g.id}" class="${g.id === active ? 'active' : ''}">${escapeHtml(g.title)}</button>`).join('')}
           <button data-group="recent" class="${active === 'recent' ? 'active' : ''}">最近使用</button>
         </div>
@@ -841,27 +846,14 @@ export function createDialogs() {
       foot: `${dialogButton('关闭')}<span class="spacer"></span><span class="field-hint">提示：符号会插入到当前光标位置或替换选区</span>`,
       onMount: ({ root, close }) => {
         const content = root.querySelector('#symbolContent');
-        const render = (id) => {
-          for (const tab of $$('.symbol-tabs button', root)) tab.classList.toggle('active', tab.dataset.group === id);
-          let items = [];
-          if (id === 'recent') {
-            items = recent.map((tex) => [tex, tex]);
-          } else {
-            items = SYMBOL_GROUPS.find((g) => g.id === id)?.items || [];
-          }
-          content.innerHTML = items.length
-            ? `<div class="symbol-buttons symbol-math">${items
-              .map(([tex, glyph]) => `<button class="symbol-btn" data-tex="${escapeHtml(tex)}" title="${escapeHtml(tex.replace(/\$\d+/g, ''))}" aria-label="${escapeHtml(tex.replace(/\$\d+/g, ''))}">${symbolPreviewHtml(tex, glyph)}</button>`)
-              .join('')}</div>`
-            : '<p class="symbol-empty">还没有最近使用的符号</p>';
-          const readout = root.querySelector('#symbolReadout');
-          const showCode = (btn) => {
-            readout.classList.toggle('on', !!btn);
-            readout.querySelector('.sr-glyph').innerHTML = btn ? btn.innerHTML : '';
-            readout.querySelector('.sr-tex').textContent = btn ? btn.dataset.tex.replace(/\$\d+/g, '') : '';
-          };
-          showCode(null);
-          for (const btn of $$('.symbol-btn', content)) {
+        const readout = root.querySelector('#symbolReadout');
+        const showCode = (btn) => {
+          readout.classList.toggle('on', !!btn);
+          readout.querySelector('.sr-glyph').innerHTML = btn ? btn.innerHTML : '';
+          readout.querySelector('.sr-tex').textContent = btn ? btn.dataset.tex.replace(/\$\d+/g, '') : '';
+        };
+        const bindButtons = (box) => {
+          for (const btn of $$('.symbol-btn', box)) {
             btn.addEventListener('mouseenter', () => showCode(btn));
             btn.addEventListener('focus', () => showCode(btn));
             btn.addEventListener('click', () => {
@@ -873,6 +865,22 @@ export function createDialogs() {
             });
           }
         };
+        const symbolButtons = (items) => items.map(([tex, glyph]) => `<button class="symbol-btn" data-tex="${escapeHtml(tex)}" title="${escapeHtml(tex.replace(/\$\d+/g, ''))}" aria-label="${escapeHtml(tex.replace(/\$\d+/g, ''))}">${symbolPreviewHtml(tex, glyph)}</button>`).join('');
+        const render = (id) => {
+          for (const tab of $$('.symbol-tabs button', root)) tab.classList.toggle('active', tab.dataset.group === id);
+          if (id === 'draw') { showCode(null); return drawPad(content, symbolButtons, bindButtons); }
+          let items = [];
+          if (id === 'recent') {
+            items = recent.map((tex) => [tex, tex]);
+          } else {
+            items = SYMBOL_GROUPS.find((g) => g.id === id)?.items || [];
+          }
+          content.innerHTML = items.length
+            ? `<div class="symbol-buttons symbol-math">${symbolButtons(items)}</div>`
+            : '<p class="symbol-empty">还没有最近使用的符号</p>';
+          showCode(null);
+          bindButtons(content);
+        };
         for (const tab of $$('.symbol-tabs button', root)) {
           tab.addEventListener('click', () => {
             active = tab.dataset.group;
@@ -883,6 +891,62 @@ export function createDialogs() {
         root.querySelector('[data-dialog-btn]').addEventListener('click', close);
       }
     });
+  }
+
+  /** Handwriting pad: draw a symbol, get the closest palette symbols (offline matching). */
+  function drawPad(content, symbolButtons, bindButtons) {
+    content.innerHTML = `
+      <div class="hw-pad">
+        <div class="hw-board"><canvas class="hw-canvas"></canvas><span class="hw-placeholder">在这里画一个符号</span></div>
+        <div class="hw-side">
+          <div class="hw-actions"><button class="btn btn-sm" data-hw="undo">撤销一笔</button><button class="btn btn-sm" data-hw="clear">清除</button></div>
+          <div class="hw-status">画完会列出最像的符号，点击插入</div>
+          <div class="symbol-buttons symbol-math hw-results"></div>
+        </div>
+      </div>`;
+    const canvas = content.querySelector('.hw-canvas');
+    const board = content.querySelector('.hw-board');
+    const results = content.querySelector('.hw-results');
+    const status = content.querySelector('.hw-status');
+    const strokes = [];
+    let current = null;
+    const dpr = window.devicePixelRatio || 1;
+    const size = () => { const r = board.getBoundingClientRect(); canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); paint(); };
+    const paint = () => {
+      const g = canvas.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      g.strokeStyle = getComputedStyle(board).color;
+      g.lineWidth = 3.2; g.lineCap = g.lineJoin = 'round';
+      for (const st of strokes) {
+        g.beginPath();
+        st.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        if (st.length === 1) g.lineTo(st[0].x + 0.1, st[0].y);
+        g.stroke();
+      }
+      board.classList.toggle('has-ink', strokes.length > 0);
+    };
+    let templates = null;
+    const items = [...SYMBOL_GROUPS.filter((grp) => grp.id !== 'spacing').flatMap((grp) => grp.items), ...HANDWRITE_EXTRAS].filter(([, glyph]) => glyph && /[^\x00-\x7f]/.test(glyph) && [...glyph].length <= 2);
+    const recognise = async () => {
+      if (!strokes.length) { results.innerHTML = ''; status.textContent = '画完会列出最像的符号，点击插入'; return; }
+      if (!templates) { status.textContent = '正在准备符号模板…'; templates = await buildTemplates(items); }
+      const hits = rank(strokeShape(strokes), templates, 18);
+      status.textContent = hits.length ? '最像的符号（点击插入）' : '没有找到相近的符号';
+      results.innerHTML = symbolButtons(hits.map((h) => [h.tex, h.glyph]));
+      bindButtons(results);
+    };
+    const point = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); current = [point(e)]; strokes.push(current); paint(); });
+    canvas.addEventListener('pointermove', (e) => { if (!current) return; const p = point(e), last = current.at(-1); if (Math.hypot(p.x - last.x, p.y - last.y) >= 1.5) { current.push(p); paint(); } });
+    const end = () => { if (!current) return; current = null; void recognise(); };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    content.querySelector('[data-hw=undo]').addEventListener('click', () => { strokes.pop(); paint(); void recognise(); });
+    content.querySelector('[data-hw=clear]').addEventListener('click', () => { strokes.length = 0; paint(); void recognise(); });
+    requestAnimationFrame(size);
+    // For tests: draw strokes programmatically.
+    content.querySelector('.hw-pad').__draw = async (list) => { strokes.length = 0; strokes.push(...list); paint(); await recognise(); return results.querySelectorAll('.symbol-btn').length; };
   }
 
   function insertSymbol(tex) {

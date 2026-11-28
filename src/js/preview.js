@@ -29,6 +29,7 @@ export class PreviewController {
 
     this.stage.addEventListener('scroll', () => this.onScroll(), { passive: true });
     this.stage.addEventListener('dblclick', (e) => this.onDoubleClick(e));
+    this.bindPinchZoom();
     window.addEventListener('resize', () => this.relayout());
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => { cancelAnimationFrame(this.resizeFrame); this.resizeFrame = requestAnimationFrame(() => this.relayout()); });
@@ -150,19 +151,81 @@ export class PreviewController {
     const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     const gutter = 0;
     const fitWidth = Math.max(120, this.stage.clientWidth - padding - gutter);
-    const pageWidth = clamp(fitWidth * this.zoom, 120, 4000);
+    // A whole number of screen pixels wide, so the page's pixels map one to one onto the screen.
+    const dpr = window.devicePixelRatio || 1;
+    const pageWidth = Math.round(clamp(fitWidth * this.zoom, 120, 4000) * dpr) / dpr;
     const position=this.capturePosition();
     let changed=false;
     for (const el of this.pageEls) {if(el.style.width!==pageWidth+'px')changed=true;el.style.width = pageWidth + 'px';}
     if(position)this.restorePosition(position);
-    if(changed)this.drawVector?.();
+    // While a pinch is under way the pages keep their stretched pixels; endPinch redraws them.
+    if(changed&&!this.pinching)this.drawVector?.();
     this.zoomLabel.textContent = Math.round(this.zoom * 100) + '%';
     this.onScroll();
+    this.scheduleDetail?.();
   }
 
   setZoom(z) {
     this.zoom = clamp(z, 0.35, 3);
     this.relayout();
+  }
+
+  /**
+   * Trackpad pinch. Chromium delivers it as wheel events with ctrlKey set (Ctrl + mouse wheel
+   * gives the same), deltaY being -100·ln(scale). Zoom around the pointer; the pages show their
+   * current pixels stretched while the fingers move and are redrawn sharp once they stop.
+   */
+  bindPinchZoom() {
+    this.stage.addEventListener('wheel', (e) => this.onPinch(e), { passive: false });
+  }
+
+  onPinch(e) {
+    if (!e.ctrlKey || !this.pageEls.length) return;
+    e.preventDefault();
+    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    // A mouse notch is ~100: cap each event so Ctrl + wheel moves in steps like the buttons.
+    const next = clamp(this.zoom * Math.exp(-clamp(delta, -25, 25) / 100), 0.35, 3);
+    clearTimeout(this.pinchTimer);
+    this.pinchTimer = setTimeout(() => this.endPinch(), 180);
+    if (Math.abs(next - this.zoom) < 1e-4) return;
+    const anchor = this.anchorAt(e.clientX, e.clientY);
+    this.pinching = true;
+    this.stage.classList.add('pinching');
+    this.setZoom(next);
+    this.keepAnchor(anchor);
+  }
+
+  endPinch() {
+    if (!this.pinching) return;
+    this.pinching = false;
+    this.stage.classList.remove('pinching');
+    this.drawVector?.();
+  }
+
+  /** The page point under (x, y), as fractions of the page box. */
+  anchorAt(x, y) {
+    let el = document.elementFromPoint(x, y)?.closest?.('.pdf-page');
+    if (!this.pageEls.includes(el)) {
+      el = null;
+      let best = Infinity;
+      for (const page of this.pageEls) {
+        const r = page.getBoundingClientRect();
+        const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+        if (d < best) { best = d; el = page; }
+        if (r.top > y) break;
+      }
+    }
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { el, x, y, fx: (x - r.left) / Math.max(1, r.width), fy: (y - r.top) / Math.max(1, r.height) };
+  }
+
+  /** Scroll so the anchored page point is back under the pointer. */
+  keepAnchor(a) {
+    if (!a) return;
+    const r = a.el.getBoundingClientRect();
+    this.stage.scrollLeft += r.left + a.fx * r.width - a.x;
+    this.stage.scrollTop += r.top + a.fy * r.height - a.y;
   }
 
   zoomIn() {

@@ -1,209 +1,61 @@
 /* ============================================================================
-   Folio · Claude style
+   Folio · Claude palette
 
-   Warm paper, quiet chrome, one clay accent.
-   1. Two warm neutrals carry the layout: the chrome (title bar, activity bar,
-      sidebar, status bar) sits one step darker than the working surface.
-      Tone does the separating; lines are few and soft.
-   2. Clay orange marks the main action, focus, switches and the cursor.
-      "Selected" and "you are here" are neutral fills, not colour.
-   3. Soft shapes: 6–8px for controls, 10–16px for floating surfaces.
-   4. System sans for the interface; a serif only for large headings.
-   Colours come from Anthropic's public palette (#141413 · #faf9f5 · #b0aea5 ·
-   #e8e6dc · #d97757). No logos or brand fonts are bundled.
+   Colours only; shapes, type and layout come from system.css, the same as
+   the Apple palette. Warm paper greys and one clay accent, after Anthropic's
+   public palette (#141413 · #faf9f5 · #b0aea5 · #e8e6dc · #d97757).
+   Light: warm grey window, near-white cards. Dark: dark warm grey window,
+   near-black cards.
    ========================================================================== */
 
-html[data-style="claude"] {
-  --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei UI", "Helvetica Neue", sans-serif;
-  --font-display: var(--font-ui);
-  --font-serif: Lora, Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
-  --r-xs: 5px; --r-sm: 8px; --r-md: 10px; --r-lg: 12px; --r-xl: 20px; --r-pill: 999px;
-  --t-fast: 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  --t-med: 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  --t-slow: 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  --canvas-dots: transparent;
-}
-
 html[data-style="claude"][data-theme="light"] {
-  --bg: #f5f4ed; --bg-blur: rgba(245, 244, 237, 0.9);
-  --surface-1: #faf9f5; --surface-2: #f5f4ed; --surface-3: #f0eee6; --surface-4: #e8e6dc;
+  --bg: #f0eee6; --bg-blur: rgba(240, 238, 230, 0.9);
+  --surface-1: #fcfbf8; --surface-2: #f5f4ed; --surface-3: #edebe3; --surface-4: #e4e1d6;
+  --fill: #f3f1ea; --fill-strong: #e9e6dc;
   --inset: #ffffff;
-  --border: #e8e6dc; --border-strong: #d6d3c8; --border-soft: rgba(20, 20, 19, 0.07);
-  --text: #141413; --text-2: #3d3d3a; --text-3: #6b6a64; --text-4: #87867f;
-
+  --border: #e6e3d8; --border-strong: #d6d3c8; --border-soft: rgba(20, 20, 19, 0.07);
+  --text: #141413; --text-2: #3d3d3a; --text-3: #6b6a64; --text-4: #74736c;
   --accent: #c15f3c; --accent-2: #d97757; --accent-ink: #ffffff; --accent-hover: #ad5333;
-  --accent-soft: rgba(217, 119, 87, 0.16); --accent-softer: rgba(217, 119, 87, 0.08); --accent-border: rgba(193, 95, 60, 0.45);
-
   --success: #5d7043; --success-soft: rgba(120, 140, 93, 0.16);
   --warn: #9a6114; --warning: #9a6114; --warn-soft: rgba(196, 134, 46, 0.14);
   --danger: #b53b30; --danger-soft: rgba(181, 59, 48, 0.1);
   --info: #4a76a3;
-
   --paper: #ffffff;
-  --paper-shadow: 0 1px 2px rgba(20, 20, 19, 0.06), 0 6px 20px rgba(20, 20, 19, 0.06);
-  --shadow-sm: 0 1px 2px rgba(20, 20, 19, 0.05);
-  --shadow-md: 0 1px 3px rgba(20, 20, 19, 0.05), 0 6px 18px rgba(20, 20, 19, 0.07);
-  --shadow-lg: 0 2px 6px rgba(20, 20, 19, 0.05), 0 18px 48px rgba(20, 20, 19, 0.13);
-  --glass: rgba(250, 249, 245, 0.9);
-  --hover: rgba(20, 20, 19, 0.045); --active: rgba(20, 20, 19, 0.075);
-  --editor-bg: #faf9f5; --editor-gutter: #faf9f5;
-  --preview-canvas: #f0eee6;
-  --scrollbar: rgba(20, 20, 19, 0.16); --scrollbar-hover: rgba(20, 20, 19, 0.3);
-  --backdrop: rgba(20, 20, 19, 0.28);
+  --editor-bg: #fcfbf8; --editor-gutter: #fcfbf8;
+  --preview-canvas: #f2f0e9;
+  --hero-gradient: linear-gradient(90deg, #c15f3c 0%, #d97757 50%, #d9a441 100%);
   /* solid tones for the code editor (Monaco needs plain colours) */
-  --claude-line: #f3f1ea; --claude-selection: #f2d9ce; --claude-list: #efece3;
+  --claude-line: #f4f2eb; --claude-selection: #f2d9ce; --claude-list: #efece3;
 }
 
 html[data-style="claude"][data-theme="dark"] {
   --bg: #1f1e1d; --bg-blur: rgba(31, 30, 29, 0.9);
-  --surface-1: #262624; --surface-2: #1f1e1d; --surface-3: #30302e; --surface-4: #3b3a37;
-  --inset: #30302e;
-  --border: #373633; --border-strong: #4a4945; --border-soft: rgba(240, 238, 230, 0.07);
+  --surface-1: #141413; --surface-2: #1a1918; --surface-3: #2a2927; --surface-4: #3b3a37;
+  --fill: #22211f; --fill-strong: #2c2b28;
+  --inset: #22211f;
+  --border: #2f2e2b; --border-strong: #4a4945; --border-soft: rgba(240, 238, 230, 0.08);
   --text: #f4f3ee; --text-2: #c2c0b6; --text-3: #9c9a92; --text-4: #85837b;
-
   --accent: #c96442; --accent-2: #d97757; --accent-ink: #ffffff; --accent-hover: #d6714f;
-  --accent-soft: rgba(217, 119, 87, 0.18); --accent-softer: rgba(217, 119, 87, 0.1); --accent-border: rgba(217, 119, 87, 0.5);
-
   --success: #a3b886; --success-soft: rgba(120, 140, 93, 0.22);
   --warn: #dcaa62; --warning: #dcaa62; --warn-soft: rgba(220, 170, 98, 0.14);
   --danger: #e5786b; --danger-soft: rgba(229, 120, 107, 0.14);
   --info: #8fb4d9;
-
   --paper: #ffffff;
-  --paper-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.3), 0 20px 56px rgba(0, 0, 0, 0.45);
-  --glass: rgba(38, 38, 36, 0.9);
-  --hover: rgba(240, 238, 230, 0.055); --active: rgba(240, 238, 230, 0.095);
-  --editor-bg: #262624; --editor-gutter: #262624;
-  --preview-canvas: #1a1a18;
-  --scrollbar: rgba(240, 238, 230, 0.16); --scrollbar-hover: rgba(240, 238, 230, 0.3);
-  --backdrop: rgba(0, 0, 0, 0.5);
-  --claude-line: #2c2c2a; --claude-selection: #5c3e33; --claude-list: #3d3c39;
+  --editor-bg: #141413; --editor-gutter: #141413;
+  --preview-canvas: #191817;
+  --hero-gradient: linear-gradient(90deg, #e08a6d 0%, #d97757 50%, #e6b866 100%);
+  --claude-line: #1c1b1a; --claude-selection: #5c3e33; --claude-list: #2a2927;
 }
 
-/* ------------------------------------------------------------ the frame */
-html[data-style="claude"] .app { background: var(--bg); }
-html[data-style="claude"] .titlebar { background: var(--bg); border-bottom: 1px solid var(--border-soft); }
-html[data-style="claude"] .ribbon { background: var(--bg); border-bottom: 1px solid var(--border-soft); }
-html[data-style="claude"] .activitybar { background: var(--bg); border-right: 0; }
-html[data-style="claude"] .sidebar { background: var(--bg); }
-html[data-style="claude"] .sidebar-head { border-bottom: 0; }
-html[data-style="claude"] .sidebar-title { color: var(--text-2); font-weight: 600; letter-spacing: 0; }
-html[data-style="claude"] .splitter { background: var(--border); }
-html[data-style="claude"] .editor-area { background: var(--editor-bg); }
-html[data-style="claude"] .tabstrip { border-bottom: 0; }
-html[data-style="claude"] .preview { background: var(--surface-1); }
-html[data-style="claude"] .preview-toolbar { border-bottom: 1px solid var(--border-soft); }
-html[data-style="claude"] .preview-stage { background: var(--preview-canvas); }
-html[data-style="claude"] .pdf-page { border-radius: 3px; box-shadow: var(--paper-shadow); }
-html[data-style="claude"] .statusbar { background: var(--bg); border-top: 1px solid var(--border-soft); color: var(--text-3); }
-html[data-style="claude"] .sb-item { border-radius: var(--r-sm); }
-
-/* title bar */
-html[data-style="claude"] .project-pill { border-radius: var(--r-md); }
-html[data-style="claude"] .cmdk { background: var(--inset); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: none; color: var(--text-3); }
-html[data-style="claude"] .cmdk:hover { background: var(--inset); border-color: var(--border-strong); box-shadow: none; }
-html[data-style="claude"] .cmdk kbd { background: var(--surface-3); border: 0; box-shadow: none; color: var(--text-3); border-radius: var(--r-xs); }
-
-/* activity bar: a neutral fill marks the open panel */
-html[data-style="claude"] .act-btn { width: 36px; height: 36px; border-radius: var(--r-md); color: var(--text-3); }
-html[data-style="claude"] .act-btn:hover { background: var(--hover); color: var(--text); }
-html[data-style="claude"] .act-btn.active { background: var(--active); color: var(--text); }
-html[data-style="claude"] .act-btn.active::before { display: none; }
-
-/* tabs: soft pills instead of an underline */
-html[data-style="claude"] .tabs { gap: 2px; align-items: center; padding-top: 0; }
-html[data-style="claude"] .tab { height: 28px; min-height: 28px; padding: 0 6px 0 10px; border: 0; border-radius: var(--r-md); color: var(--text-3); font-weight: 400; }
-html[data-style="claude"] .tab:hover { background: var(--hover); color: var(--text); }
-html[data-style="claude"] .tab.active { background: var(--active); color: var(--text); box-shadow: none; font-weight: 500; }
-html[data-style="claude"] .tab.active::after { display: none; }
-html[data-style="claude"] .tab.active .t-ico { color: var(--text-2); }
-html[data-style="claude"] .tab .t-close { border-radius: var(--r-xs); }
-
-/* selection in lists is neutral */
-html[data-style="claude"] .tree-row { border-radius: var(--r-sm); }
-html[data-style="claude"] :is(.tree-row.active, .tree-row.selected, .outline-row.active, .palette-item.active, .menu-item.active, .cite-row.on, .bib-card.active, .symbol-tabs button.active, .find-btn.active, .template-card.active, .settings-nav-item.active, .ro-item.current, .ai-mode-tabs button[aria-selected="true"]) {
-  background: var(--active); color: var(--text); border-color: transparent;
-}
-html[data-style="claude"] .palette-item.active .p-title { color: var(--text); }
-html[data-style="claude"] .settings-nav-item.active { font-weight: 500; }
-html[data-style="claude"] .settings-nav-item.active .ico { color: var(--text); }
-
-/* ------------------------------------------------------------- controls */
-html[data-style="claude"] .btn { border-radius: var(--r-md); }
-html[data-style="claude"] .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: none; }
-html[data-style="claude"] .btn-primary:hover { background: var(--accent-hover); color: var(--accent-ink); filter: none; }
-html[data-style="claude"] .btn-outline { background: var(--inset); border-color: var(--border-strong); }
-html[data-style="claude"] .btn-outline:hover { background: var(--surface-2); border-color: var(--border-strong); }
-html[data-style="claude"] .split-btn .btn-primary { border-radius: var(--r-md) 0 0 var(--r-md); }
-html[data-style="claude"] .split-btn .btn-caret { border-radius: 0 var(--r-md) var(--r-md) 0; border-left-color: rgba(255, 255, 255, 0.28); }
-html[data-style="claude"] :is(.icon-btn, .btn-icon) { border-radius: var(--r-md); }
-html[data-style="claude"] :is(.icon-btn, .btn-icon).active { background: var(--active); color: var(--text); }
-html[data-style="claude"] .seg { border-radius: var(--r-md); }
-
-html[data-style="claude"] :is(.input, .select, textarea.input) { background: var(--inset); border-color: var(--border-strong); border-radius: var(--r-md); }
-html[data-style="claude"] :is(.input, .select, textarea.input):hover { border-color: var(--text-4); }
-html[data-style="claude"] :is(.input, .select, textarea.input):focus { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-softer); }
-
-html[data-style="claude"] .switch { background: var(--surface-4); border-color: transparent; }
-html[data-style="claude"] .switch::after { background: #ffffff; box-shadow: 0 1px 2px rgba(20, 20, 19, 0.25); }
-html[data-style="claude"] .switch.on { background: var(--accent); border-color: var(--accent); }
-
-/* ---------------------------------------------------- floating surfaces */
-html[data-style="claude"] .menu { background: var(--inset); backdrop-filter: none; border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: 4px; }
-html[data-style="claude"] .menu-item { height: 28px; border-radius: var(--r-sm); color: var(--text-2); }
-html[data-style="claude"] .menu-item:hover { background: var(--hover); color: var(--text); }
-html[data-style="claude"] .menu-sep { margin: 4px 6px; background: var(--border); }
-html[data-style="claude"] .menu-label { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11px; color: var(--text-3); }
-
-html[data-style="claude"] .modal-backdrop,
-html[data-style="claude"] .palette-backdrop { background: var(--backdrop); backdrop-filter: none; }
-html[data-style="claude"] .modal { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); }
-html[data-style="claude"] .modal-head { border-bottom-color: var(--border-soft); }
-html[data-style="claude"] .modal-foot { background: transparent; border-top-color: var(--border-soft); }
-html[data-style="claude"] .palette { background: var(--inset); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); }
-html[data-style="claude"] .palette-input-row { border-bottom-color: var(--border-soft); }
-html[data-style="claude"] .palette-item { border-radius: var(--r-md); }
-html[data-style="claude"] .palette-item .p-kind { text-transform: none; letter-spacing: 0; }
-html[data-style="claude"] .palette-foot { background: transparent; border-top-color: var(--border-soft); }
-
-html[data-style="claude"] .toast { background: var(--inset); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-md); }
-html[data-style="claude"] .tooltip { background: var(--text); color: var(--surface-1); border: 0; border-radius: var(--r-sm); }
-html[data-style="claude"] .tip { border-radius: var(--r-sm); }
-
-/* ------------------------------------------------------------- headings */
-html[data-style="claude"] .empty-card h2 { font-family: var(--font-serif); font-weight: 500; font-size: 26px; letter-spacing: 0; }
-html[data-style="claude"] .settings-section-title { font-family: var(--font-serif); font-weight: 500; letter-spacing: 0; }
-
-/* the Studio accent swatches don't apply: this style has one accent */
-
-/* --------------------------------------------------------- PDF reader */
-html[data-style="claude"] .reader-count { background: var(--text-2); color: var(--surface-1); }
-
-/* ------------------------------------------------- settings: theme cards */
-html[data-style="claude"] .theme-card { background: transparent; border-color: var(--border); }
-html[data-style="claude"] .theme-card:hover { border-color: var(--border-strong); background: var(--hover); }
-html[data-style="claude"] .theme-card.active { background: var(--surface-2); border-color: var(--text-4); box-shadow: 0 0 0 1px var(--text-4) inset; }
-html[data-style="claude"] .theme-swatch { border-color: var(--border); }
-html[data-style="claude"] .theme-swatch.light { background: #f5f4ed; }
-html[data-style="claude"] .theme-swatch.light span:nth-child(1) { background: #ffffff; border-color: #e8e6dc; }
+/* settings: theme thumbnails in this palette */
+html[data-style="claude"] .theme-swatch.light { background: #f0eee6; }
+html[data-style="claude"] .theme-swatch.light span:nth-child(1) { background: #fcfbf8; border: 0; }
 html[data-style="claude"] .theme-swatch.light span:nth-child(2) { background: #c15f3c; }
-html[data-style="claude"] .theme-swatch.light span:nth-child(3) { background: #e8e6dc; }
+html[data-style="claude"] .theme-swatch.light span:nth-child(3) { background: #e4e1d6; }
 html[data-style="claude"] .theme-swatch.dark { background: #1f1e1d; }
-html[data-style="claude"] .theme-swatch.dark span:nth-child(1) { background: #30302e; }
+html[data-style="claude"] .theme-swatch.dark span:nth-child(1) { background: #141413; border: 0; }
 html[data-style="claude"] .theme-swatch.dark span:nth-child(2) { background: #d97757; }
 html[data-style="claude"] .theme-swatch.dark span:nth-child(3) { background: #3b3a37; }
-html[data-style="claude"] .theme-swatch.system { background: linear-gradient(120deg, #f5f4ed 0 50%, #1f1e1d 50% 100%); }
+html[data-style="claude"] .theme-swatch.system { background: linear-gradient(120deg, #f0eee6 0 50%, #1f1e1d 50% 100%); }
 html[data-style="claude"] .theme-swatch.system span:nth-child(1) { background: rgba(176, 174, 165, 0.55); }
 html[data-style="claude"] .theme-swatch.system span:nth-child(3) { background: rgba(176, 174, 165, 0.4); }
-
-/* focus: a softer clay ring */
-html[data-style="claude"] :is(button, select):focus-visible { outline: 2px solid var(--accent-border); outline-offset: 2px; }
-html[data-style="claude"] :is(.palette-input, .rf-input input):focus-visible { outline: none; }
-
-/* block hover in the editor: a neutral wash, not a tint of the accent */
-html[data-style="claude"] .monaco-editor .block-hover .view-line { background: var(--hover); }
-html[data-style="claude"] .monaco-editor .block-hover-line { background: var(--hover) !important; }

@@ -20,6 +20,8 @@ try {
 }
 
 let counter = 0;
+/** Every child that is still running, so quitting the app can stop them all (they run in their own process group). */
+const live = new Set();
 
 function commandFor(exe,args){
   if(process.platform!=='win32'||! /\.(bat|cmd)$/i.test(exe))return {exe,args,windowsVerbatimArguments:false};
@@ -40,7 +42,7 @@ function tmpFile(tag) {
  * @returns {Promise<{code:number|null, signal:string|null, output:string, file:string, timedOut:boolean}>}
  */
 function run(exe, args, options = {}) {
-  const { cwd, env, timeout = 0, onChunk, onSpawn, input } = options;
+  const { cwd, env, timeout = 0, idleTimeout = 0, idleGrace, onChunk, onSpawn, input } = options;
   const outFile = options.outFile || tmpFile('cmd');
   return new Promise((resolve) => {
     let fd;
@@ -67,6 +69,7 @@ function run(exe, args, options = {}) {
       return;
     }
     try { fs.closeSync(fd); } catch {}
+    if (child.pid) live.add(child.pid);
     if (onSpawn) { try { onSpawn(child); } catch {} }
 
     let offset = 0;
@@ -81,13 +84,22 @@ function run(exe, args, options = {}) {
         fs.readSync(fd2, buf, 0, len, offset);
         fs.closeSync(fd2);
         offset = size;
+        lastOutput = Date.now();
         const text = buf.toString('utf8');
         tail = (tail + text).slice(-200000);
         if (onChunk) onChunk(text);
       } catch {}
     };
-    const timer = setInterval(flush, 120);
-    let timedOut = false;
+    let lastOutput = Date.now();
+    let timedOut = false, stalled = false;
+    // No output for idleTimeout ms: the program is stuck (an endless macro loop, a hung helper); stop it.
+    // idleGrace(tail) may allow longer silences, e.g. while LuaTeX builds its font database.
+    const timer = setInterval(() => {
+      flush();
+      if (!idleTimeout || timedOut) return;
+      const limit = idleGrace?.(tail) || idleTimeout;
+      if (Date.now() - lastOutput > limit) { timedOut = stalled = true; killTree(child.pid); }
+    }, 120);
     const killTimer = timeout > 0 ? setTimeout(() => {
       timedOut = true;
       killTree(child.pid);
@@ -96,8 +108,9 @@ function run(exe, args, options = {}) {
     const done = (code, signal) => {
       clearInterval(timer);
       if (killTimer) clearTimeout(killTimer);
+      live.delete(child.pid);
       flush();
-      resolve({ code, signal, output: tail, file: outFile, timedOut });
+      resolve({ code, signal, output: tail, file: outFile, timedOut, stalled });
     };
     child.on('error', (err) => {
       if (onChunk) onChunk(`\n[spawn error] ${err.message}\n`);
@@ -127,4 +140,10 @@ function killTree(pid) {
   }
 }
 
-module.exports = { run, capture, killTree, tmpRoot, commandFor };
+/** Stop every child process still running (called when the app quits). */
+function killAll() {
+  for (const pid of live) killTree(pid);
+  live.clear();
+}
+
+module.exports = { run, capture, killTree, killAll, tmpRoot, commandFor };

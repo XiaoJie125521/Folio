@@ -10,11 +10,14 @@ import { definedEnvironmentNames, environmentOpening, matchingEnvironmentEnd } f
 import { renderLiveFormula } from './live-formula.js';
 import 'katex/dist/katex.min.css';
 import { mathAtOffset, mathDefinitions, previewEnvironmentAt } from './live-math.js';
+import { parseChanges, resolvedText, CHANGE_LABELS } from './track-changes.js';
+import { findSnippet } from './math-snippets.js';
+import { tableAt, cellOffset, insertColumn, deleteColumn, moveColumn, insertRow, alignTable } from './table-edit.js';
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.main';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import { ctx } from './ctx.js';
 import { toggleFormat, formatContext } from './format-toggle.js';
-import { debounce, escapeHtml, icon, joinPath, dirName, baseName, relPath, extOf, openMenu } from './util.js';
+import { debounce, escapeHtml, icon, joinPath, dirName, baseName, relPath, extOf, openMenu, toast } from './util.js';
 import { extractGraphicsConfig, matchGraphicsAtOffset, resolveAssetPath, resolveRelativePath } from './asset-resolver.js';
 import { renderPdfThumbnail } from './pdf-viewer.js';
 import {
@@ -1026,6 +1029,9 @@ export class EditorController {
     this.editor.onDidChangeModelContent((e) => {
       this.onContentChange(e);
     });
+    // Pinyin and other IME input passes through the model letter by letter; never expand it.
+    this.editor.onDidCompositionStart?.(() => { this._composing = true; });
+    this.editor.onDidCompositionEnd?.(() => { this._composing = false; });
     this.editor.onMouseMove((e) => {
       this.scheduleHover(e);
     });
@@ -1260,11 +1266,55 @@ export class EditorController {
     ctx.emit('doc:changed', { path: doc.path });
     this.scheduleParse();
     this.scheduleAutoClose(e);
+    this.maybeExpandSnippet(e);
     queueMicrotask(() => this.updateDollarGhost());
     this.previewState.takeCaret();
     this.scheduleLiveMath();
     this.updateBlocks();
     if (this.model) this.markDirtyTab();
+  }
+
+  /** Math snippets (math-snippets.js): `//` → \frac{}{}, `@a` → \alpha, `x2` → x_2, `mk` → $…$. */
+  maybeExpandSnippet(e) {
+    if (ctx.state.settings?.editor?.mathSnippets === false || this._composing || this._expandingSnippet) return;
+    if (e?.isUndoing || e?.isRedoing || e?.isFlush || e?.changes?.length !== 1) return;
+    const change = e.changes[0];
+    // One typed character, or a bracket pair that auto-closing inserted.
+    if (change.rangeLength || !(change.text.length === 1 || /^(?:\(\)|\[\]|\{\})$/.test(change.text))) return;
+    const model = this.model;
+    const language = model?.getLanguageId();
+    if (language !== 'latex' && language !== 'markdown') return;
+    const version = model.getVersionId();
+    queueMicrotask(() => {
+      if (this.model !== model || model.getVersionId() !== version) return;
+      const selections = this.editor.getSelections() || [];
+      if (selections.length !== 1 || !selections[0].isEmpty()) return;
+      const pos = selections[0].getPosition();
+      const line = model.getLineContent(pos.lineNumber);
+      const before = line.slice(0, pos.column - 1);
+      const after = line.charAt(pos.column - 1);
+      const isMath = () => !!mathAtOffset(model.getValue(), model.getOffsetAt(pos));
+      const isProse = () => language === 'latex' ? stripComment(before) === before : !this.inMarkdownCode(model, pos.lineNumber, before);
+      const hit = findSnippet(before, after, isMath, isProse);
+      if (!hit) return;
+      const snippets = this.editor.getContribution('snippetController2');
+      if (!snippets) return;
+      this._expandingSnippet = true;
+      try {
+        // Separate undo stops: Cmd+Z after an expansion brings back the typed trigger.
+        snippets.insert(hit.body, { overwriteBefore: hit.remove, overwriteAfter: hit.removeAfter, undoStopBefore: true, undoStopAfter: true });
+      } finally {
+        this._expandingSnippet = false;
+      }
+    });
+  }
+
+  /** In a Markdown note: inside a ``` fence, or after an unclosed ` on this line. */
+  inMarkdownCode(model, lineNumber, before) {
+    if (((before.match(/`/g) || []).length % 2) === 1) return true;
+    let fenced = false;
+    for (let n = 1; n < lineNumber; n++) if (/^\s*(```|~~~)/.test(model.getLineContent(n))) fenced = !fenced;
+    return fenced;
   }
 
   scheduleAutoClose(e) {
@@ -1398,7 +1448,9 @@ export class EditorController {
   }
 
   onKeyDown(e) {
-    if(this.dollarGhost && !e.ctrlKey && !e.metaKey && !e.altKey && ((!e.shiftKey && (e.keyCode===monaco.KeyCode.RightArrow || e.keyCode===monaco.KeyCode.Tab)) || e.browserEvent?.key==='$')) {
+    // Inside an expanded snippet, Tab moves to the next slot; the closing-$ hint waits until the snippet is done.
+    const snippetTab = e.keyCode === monaco.KeyCode.Tab && this.editor.getContribution('snippetController2')?.isInSnippet?.();
+    if(this.dollarGhost && !snippetTab && !e.ctrlKey && !e.metaKey && !e.altKey && ((!e.shiftKey && (e.keyCode===monaco.KeyCode.RightArrow || e.keyCode===monaco.KeyCode.Tab)) || e.browserEvent?.key==='$')) {
       e.preventDefault();e.stopPropagation();this.acceptDollarGhost();return;
     }
     if (e.keyCode === monaco.KeyCode.Escape && this.liveMath) { this.previewState.dismiss(this.liveMath.key); this.hideHover(true); return; }
@@ -1583,6 +1635,7 @@ export class EditorController {
     if (this.blockPointer) this.refreshBlockHover();
     this.updateDecorations(parsed);
     this.updateEnvDiagnostics(parsed, text);
+    ctx.refs?.update(ctx.state.activePath, text);
   }
 
   updateDecorations(parsed) {
@@ -1625,7 +1678,7 @@ export class EditorController {
           startColumn: (lines[env.line - 1].indexOf('\\begin') + 1) || 1,
           endLineNumber: env.line,
           endColumn: (lines[env.line - 1].length || 1) + 1,
-          message: `环境 \begin{${env.env}} 缺少匹配的 \\end{${env.env}}`,
+          message: `环境 \\begin{${env.env}} 缺少匹配的 \\end{${env.env}}`,
           source: 'Folio'
         });
       }
@@ -1914,10 +1967,6 @@ export class EditorController {
     }
     native?.preventDefault?.();
     native?.stopPropagation?.();
-    if (!inside) {
-      this.hideAiBar();
-      return;
-    }
     const browser = native?.browserEvent || native || {};
     const hostRect = this.editor.getDomNode().getBoundingClientRect();
     const x = typeof browser.clientX === 'number' ? browser.clientX : hostRect.left + (native?.posx ?? 200);
@@ -1926,6 +1975,16 @@ export class EditorController {
       getBoundingClientRect: () => ({ left: x, top: y, right: x, bottom: y, width: 0, height: 0 }),
       contains: () => false
     };
+    if (!inside) {
+      this.hideAiBar();
+      // Right-click in a table or on a label: offer the table and rename tools there.
+      const items = pos ? this.contextTools(pos) : [];
+      if (items.length) {
+        this.editor.setPosition(pos);
+        openMenu(anchor, items, { minWidth: 190, align: 'left' });
+      }
+      return;
+    }
     const selected = this.model.getValueInRange(selection);
     const items = [
       { label: '剪切', key: 'Ctrl+X', onClick: async () => {
@@ -1949,10 +2008,79 @@ export class EditorController {
       items.push({ label: action.label, icon: action.id === 'ask' ? 'message' : action.id === 'translate' ? 'code' : 'wand', onClick: () => ctx.cmd('ai.selectionAction', { actionId: action.id }) });
     }
     items.push({ label: '自定义 AI 指令…', icon: 'sparkles', onClick: () => ctx.cmd('ai.customSelection') });
+    if (this.model.getLanguageId() === 'latex') { items.push({ separator: true }); items.push({ label: '添加批注…', icon: 'message', onClick: () => ctx.review?.comment() }); }
     items.push({ separator: true });
     items.push({ label: '查找选中内容', icon: 'search', key: 'Ctrl+F', onClick: () => ctx.app.openFind(false) });
     items.push({ label: '全选', key: 'Ctrl+A', onClick: () => this.editor.trigger('folio', 'editor.action.selectAll') });
     openMenu(anchor, items, { minWidth: 190, align: 'left' });
+  }
+
+  /** Menu items for a right-click at pos: label rename and table editing, when they apply. */
+  contextTools(pos) {
+    const items = [];
+    const offset = this.model.getOffsetAt(pos);
+    const latex = this.model.getLanguageId() === 'latex';
+    if (latex && ctx.refs?.index.keyAt(ctx.state.activePath, pos.lineNumber, pos.column)) {
+      items.push({ label: '重命名标签…', icon: 'pencil', key: 'F2', onClick: () => { this.editor.setPosition(pos); this.editor.trigger('folio', 'editor.action.rename'); } });
+    }
+    const change = latex && /\\(?:added|deleted|replaced|comment|highlight)\b/.test(this.model.getValue()) ? parseChanges(this.model.getValue()).filter((it) => it.start <= offset && offset <= it.end).pop() : null;
+    if (change) {
+      if (items.length) items.push({ separator: true });
+      const label = CHANGE_LABELS[change.kind];
+      const resolve = (accept) => { const m = this.model; this.editor.pushUndoStop(); this.editor.executeEdits('folio-review', [{ range: monaco.Range.fromPositions(m.getPositionAt(change.start), m.getPositionAt(change.end)), text: resolvedText(change, accept) }]); this.editor.pushUndoStop(); };
+      items.push({ group: '修订' });
+      if (change.kind === 'comment' || change.kind === 'highlight') items.push({ label: change.kind === 'comment' ? '删除这条批注' : '去掉高亮', icon: 'trash', onClick: () => resolve(true) });
+      else items.push({ label: `接受此${label}`, icon: 'check', onClick: () => resolve(true) }, { label: `拒绝此${label}`, icon: 'close', onClick: () => resolve(false) });
+      items.push({ label: '审阅全部修订…', icon: 'square-pen', onClick: () => ctx.review?.review() });
+    }
+    if (latex && ctx.quiver?.diagramAt(this.model, offset)) {
+      if (items.length) items.push({ separator: true });
+      items.push({ group: '交换图' }, { label: '用 quiver 编辑这张图…', icon: 'branch', onClick: () => { this.editor.setPosition(pos); ctx.quiver.open(); } });
+    }
+    if (tableAt(this.model.getValue(), offset)) {
+      if (items.length) items.push({ separator: true });
+      items.push(
+        { group: '表格' },
+        { label: '左侧插入列', icon: 'plus', onClick: () => this.tableCommand('insertColLeft') },
+        { label: '右侧插入列', icon: 'plus', onClick: () => this.tableCommand('insertColRight') },
+        { label: '下方插入行', icon: 'plus', onClick: () => this.tableCommand('insertRow') },
+        { label: '删除当前列', icon: 'trash', onClick: () => this.tableCommand('deleteCol') },
+        { separator: true },
+        { label: '当前列左移', icon: 'chevron-left', onClick: () => this.tableCommand('moveColLeft') },
+        { label: '当前列右移', icon: 'chevron-right', onClick: () => this.tableCommand('moveColRight') },
+        { label: '对齐各列 &', icon: 'wand', onClick: () => this.tableCommand('align') }
+      );
+    }
+    return items;
+  }
+
+  /** Table operations from table-edit.js, applied as one undoable edit at the caret. */
+  tableCommand(name) {
+    if (!this.model || !this.editor) return;
+    const ops = {
+      insertColLeft: (t, o) => insertColumn(t, o, 'left'),
+      insertColRight: (t, o) => insertColumn(t, o, 'right'),
+      deleteCol: deleteColumn,
+      moveColLeft: (t, o) => moveColumn(t, o, -1),
+      moveColRight: (t, o) => moveColumn(t, o, 1),
+      insertRow,
+      align: alignTable
+    };
+    const op = ops[name];
+    if (!op) return;
+    const text = this.model.getValue();
+    const result = op(text, this.model.getOffsetAt(this.editor.getPosition()));
+    if (result.error) { toast({ type: 'info', title: result.error, timeout: 2600 }); return; }
+    const range = monaco.Range.fromPositions(this.model.getPositionAt(result.start), this.model.getPositionAt(result.end));
+    this.editor.pushUndoStop();
+    this.editor.executeEdits('folio-table', [{ range, text: result.text, forceMoveMarkers: true }]);
+    this.editor.pushUndoStop();
+    if (result.cell) {
+      const caret = cellOffset(this.model.getValue(), result.start + 1, result.cell.row, result.cell.col);
+      this.editor.setPosition(this.model.getPositionAt(caret));
+    }
+    this.editor.revealPositionInCenterIfOutsideViewport(this.editor.getPosition());
+    this.editor.focus();
   }
 
   /* ---------------------------------------------------------------- drag */

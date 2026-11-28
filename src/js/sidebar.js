@@ -4,11 +4,13 @@
  */
 import { setupAgentPanel } from './agent-panel.js';
 import { ctx } from './ctx.js';
+import { visibleTree } from './file-visibility.js';
 import { $, $$, el, icon, escapeHtml, joinPath, baseName, relPath, fileIcon, extOf, debounce, formatBytes, timeAgo, timeOfDay, toast, openMenu, openPopover, closeMenu, copyText } from './util.js';
 import { contextPolicy } from './ai-context.js';
 import {renderMarkdown} from './markdown.js';
 import { buildStructureIndex, readStructureDocuments, sameSource } from './structure-index.js';
 import { SORT_MODES, treeLabel, sortTreeNodes } from './tree-order.js';
+import { todosIn } from './project-outline.js';
 
 const PANEL_META = {
   files: { title: '文件', en: 'FILES', icon: 'files' },
@@ -293,6 +295,17 @@ export class Sidebar {
     return this._sortMode || ctx.state.settings?.ui?.fileSort || 'name-asc';
   }
 
+  get showAllFiles() {
+    return this._showAllFiles ?? Boolean(ctx.state.settings?.ui?.showAllFiles);
+  }
+
+  /** Show everything, or leave out build leftovers and files Folio cannot open (the default). */
+  setShowAllFiles(on) {
+    this._showAllFiles = Boolean(on);
+    ctx.api.settings.set('ui.showAllFiles', this._showAllFiles);
+    this.renderTree();
+  }
+
   openSortMenu(anchor) {
     const items = SORT_MODES.map(([id, label]) => ({
       label,
@@ -303,6 +316,7 @@ export class Sidebar {
         this.renderTree();
       }
     }));
+    items.push({ separator: true }, { label: '显示所有文件', checked: this.showAllFiles, onClick: () => this.setShowAllFiles(!this.showAllFiles) });
     openMenu(anchor, items, { align: 'left', minWidth: 190 });
   }
 
@@ -542,9 +556,14 @@ export class Sidebar {
     // A rename field is open: redraw once it closes so the text being typed isn't thrown away.
     if (this.renaming) { this.renderPending = true; return; }
     this.ensureExpanded();
-    const nodes = ctx.state.tree || [];
+    // Open documents, the active file and the main document show even when they would be hidden.
+    const keep = new Set([...ctx.state.docs.keys(), ctx.state.activePath, ctx.state.project.rootFile].filter(Boolean));
+    const { nodes, hidden } = visibleTree(ctx.state.tree || [], { showAll: this.showAllFiles, keep });
     const html = [];
-    const guide = (k) => `<span class="tree-guide" style="left:${TREE_BASE + k * TREE_INDENT + 7}px"></span>`;
+    // A nested row starts just right of its innermost guide line, so hover and selection
+    // never cross the guides (as in Obsidian); the guides are drawn back to the left of it.
+    const inset = (depth) => (depth ? TREE_BASE + (depth - 1) * TREE_INDENT + 10 : 0);
+    const guide = (k, shift) => `<span class="tree-guide" style="left:${TREE_BASE + k * TREE_INDENT + 7 - shift}px"></span>`;
     const walk = (list, depth) => {
       for (const node of sortTreeNodes(list, this.sortMode)) {
         if (this.filter) {
@@ -559,12 +578,18 @@ export class Sidebar {
         const dirty = ctx.state.docs.get(node.path)?.dirty;
         const label = treeLabel(node);
         const badge = isRoot ? '<span class="tree-tag" title="主文档">主文档</span>' : label.ext ? `<span class="tree-ext">${escapeHtml(label.ext)}</span>` : '';
-        html.push(`<div class="tree-row ${isDir ? 'is-dir' : 'is-file'}${active ? ' active' : ''}" data-path="${escapeHtml(node.path)}" data-type="${node.type}" draggable="true" title="${escapeHtml(node.name)}" style="padding-left:${TREE_BASE + depth * TREE_INDENT}px">${Array.from({ length: depth }, (_, k) => guide(k)).join('')}<span class="twisty">${isDir ? icon(expanded ? 'chevron-down' : 'chevron-right') : ''}</span><span class="tree-name">${escapeHtml(label.name)}</span>${badge}${dirty ? '<span class="tree-dirty"></span>' : ''}</div>`);
+        html.push(`<div class="tree-row ${isDir ? 'is-dir' : 'is-file'}${active ? ' active' : ''}" data-path="${escapeHtml(node.path)}" data-type="${node.type}" draggable="true" title="${escapeHtml(node.name)}" style="margin-left:${inset(depth)}px;padding-left:${TREE_BASE + depth * TREE_INDENT - inset(depth)}px">${Array.from({ length: depth }, (_, k) => guide(k, inset(depth))).join('')}<span class="twisty">${isDir ? icon(expanded ? 'chevron-down' : 'chevron-right') : ''}</span><span class="tree-name">${escapeHtml(label.name)}</span>${badge}${dirty ? '<span class="tree-dirty"></span>' : ''}</div>`);
         if (isDir && expanded && node.children?.length) walk(node.children, depth + 1);
       }
     };
     walk(nodes, 0);
+    if (hidden && !this.filter) {
+      html.push(this.showAllFiles
+        ? `<button type="button" class="tree-hidden-note" data-toggle-all-files title="不显示编译中间文件和 Folio 打不开的文件">隐藏 ${hidden} 个编译中间文件和其他文件</button>`
+        : `<button type="button" class="tree-hidden-note" data-toggle-all-files title="编译中间文件（.aux、.log、.synctex.gz 等）和 Folio 打不开的文件">已隐藏 ${hidden} 个编译中间文件和其他文件 · 显示</button>`);
+    }
     root.innerHTML = html.join('') || `<div class="empty-hint">${this.filter ? '没有匹配的文件' : '文件夹是空的'}</div>`;
+    root.querySelector('[data-toggle-all-files]')?.addEventListener('click', () => this.setShowAllFiles(!this.showAllFiles));
 
     for (const row of $$('.tree-row', root)) {
       const path = row.dataset.path;
@@ -803,10 +828,15 @@ export class Sidebar {
       return fileNorm === rootNorm || fileNorm.startsWith(rootNorm + '/');
     });
     const parsed = ctx.state.parsed;
-    if (!project.length && (!parsed || !parsed.outline.length)) {
-      panel.innerHTML = `<div class="empty-hint">${icon('outline')}<br/>项目中暂无章节结构<br/><span class="muted">支持 part / chapter / section / subsection</span></div>`;
+    const activeText = !project.length && ctx.editor?.model && /\.(tex|ltx)$/i.test(ctx.state.activePath || '') ? ctx.editor.model.getValue() : '';
+    const fallback = parsed ? [...parsed.outline, ...todosIn(activeText).map((t) => ({ ...t, level: 3 }))].sort((a, b) => a.line - b.line) : [];
+    if (!project.length && !fallback.length) {
+      panel.innerHTML = `<div class="empty-hint">${icon('outline')}<br/>项目中暂无章节结构<br/><span class="muted">支持 part / chapter / section / subsection，以及 % TODO 和 \\todo{}</span></div>`;
       return;
     }
+    const all = project.length ? project : fallback;
+    const todoCount = all.filter((item) => item.todo).length;
+    if (!todoCount) this.outlineTodosOnly = false;
     const activeFile = ctx.state.activePath;
     const activeLine = ctx.editor?.lastCursor?.line || 1;
     const groups = [];
@@ -817,21 +847,31 @@ export class Sidebar {
         groups.at(-1)[1].items.push(item);
       }
     } else {
-      groups.push([baseName(activeFile), { file: activeFile, items: parsed.outline }]);
+      groups.push([baseName(activeFile), { file: activeFile, items: fallback }]);
     }
-    let html = '<div class="outline-list project-outline">';
+    const only = this.outlineTodosOnly;
+    let html = todoCount ? `<div class="outline-todo-bar"><button type="button" class="outline-todo-toggle ${only ? 'on' : ''}" aria-pressed="${only}" title="${only ? '显示完整大纲' : '只看待办'}">${icon('check')}<span>待办</span><b>${todoCount}</b></button></div>` : '';
+    html += '<div class="outline-list project-outline">';
     for (const [rel, group] of groups) {
       const isActiveFile = group.file === activeFile;
+      const items = only ? group.items.filter((item) => item.todo) : group.items;
+      if (!items.length) continue;
       html += `<div class="outline-file ${isActiveFile ? 'active-file' : ''}">${icon('file')}<span>${escapeHtml(rel)}</span></div>`;
-      for (const item of group.items) {
-        const active = isActiveFile && item.line <= activeLine && item.line >= activeLine - 80;
-        html += `<div class="outline-row lvl-${Math.min(4, item.level)} ${active ? 'active' : ''}" data-file="${escapeHtml(group.file)}" data-line="${item.line}">
+      for (const item of items) {
+        const active = !item.todo && isActiveFile && item.line <= activeLine && item.line >= activeLine - 80;
+        const level = only ? 1 : Math.min(4, item.level);
+        html += item.todo
+          ? `<div class="outline-row outline-todo lvl-${level}" data-file="${escapeHtml(group.file)}" data-line="${item.line}" title="${escapeHtml(item.tag + '：' + item.title)}">
+          <span class="o-idx">${item.line}</span><span class="o-tag">${escapeHtml(item.tag)}</span><span class="o-title">${escapeHtml(item.title)}</span>
+        </div>`
+          : `<div class="outline-row lvl-${level} ${active ? 'active' : ''}" data-file="${escapeHtml(group.file)}" data-line="${item.line}">
           <span class="o-idx">${item.line}</span><span class="o-dot"></span><span class="o-title">${escapeHtml(item.title)}</span>
         </div>`;
       }
     }
     html += '</div>';
     panel.innerHTML = html;
+    panel.querySelector('.outline-todo-toggle')?.addEventListener('click', () => { this.outlineTodosOnly = !this.outlineTodosOnly; this.renderOutline(); });
     for (const row of $$('.outline-row', panel)) {
       row.addEventListener('click', () => ctx.cmd('editor.goto', { file: row.dataset.file, line: Number(row.dataset.line), flash: true }));
     }

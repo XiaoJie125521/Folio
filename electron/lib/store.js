@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS = {
     uiScale: 90,
     compact: false,
     reduceMotion: false,
+    effects: 'full',
     pdfInvertInDark: true,
     pdfZoom: 100,
     pdfFitWidth: true,
@@ -39,7 +40,7 @@ const DEFAULT_SETTINGS = {
     indentSize: 2,
     tabSize: 2,
     insertSpaces: true,
-    wordWrap: false,
+    wordWrap: true,
     minimap: false,
     ligatures: true,
     fontSize: 14,
@@ -50,6 +51,11 @@ const DEFAULT_SETTINGS = {
     autoCloseBrackets: true,
     autoCloseQuotes: true,
     envErrorHint: true,
+    refCheck: true,
+    mathSnippets: true,
+    reviewAuthor: '',
+    visualMode: false,
+    unusedLabelHint: true,
     listItemAuto: true,
     inlineMathPreview: true,
     imagePreview: true,
@@ -87,6 +93,7 @@ const DEFAULT_SETTINGS = {
     extraArgs: '',
     maxRuns: 3,
     timeout: 180,
+    stallTimeout: 90,
     autoInstallMissing: 'ask',
     mirror: 'https://mirrors.tuna.tsinghua.edu.cn/CTAN/',
     forwardTrigger: 'line-dblclick',
@@ -128,6 +135,15 @@ const DEFAULT_SETTINGS = {
     defaultDocClass: 'ctexart',
     templatesDir: ''
   },
+  grammar: {
+    enabled: true,
+    language: 'en-US',
+    picky: false,
+    dictionary: [],
+    disabledRules: [],
+    hiddenFalsePositives: [],
+    ltexPath: ''
+  },
   keys: { preset: 'vscode', custom: {} },
   ui: {
     lastProject: '',
@@ -138,6 +154,7 @@ const DEFAULT_SETTINGS = {
     ribbonExpanded: true,
     showPreview: true,
     showSidebar: true,
+    showAllFiles: false,
     problemsOpen: false
   }
 };
@@ -209,10 +226,18 @@ class Store extends EventEmitter {
       this.data.migrations = { ...this.data.migrations, welcomeOnLaunch202: true };
       migrated = true;
     }
-    // Two interface styles remain, Claude (default) and Apple. Profiles saved on the removed
+    // 1.0.1: long lines wrap to the editor width by default, so narrowing the editor never hides
+    // text past its right edge. Settings files store every default, so the old `false` is switched
+    // once; turning wrap off afterwards (Alt+Z or Settings) is kept.
+    if (!this.data.migrations?.wordWrapOn101) {
+      if (this.data.editor) this.data.editor.wordWrap = true;
+      this.data.migrations = { ...this.data.migrations, wordWrapOn101: true };
+      migrated = true;
+    }
+    // Three palettes: Claude (default), Apple and Gemini. Profiles saved on the removed
     // Studio or Endfield styles move to Claude, and their accent settings are dropped.
     const look = this.data.appearance;
-    if (look && !['claude', 'apple'].includes(look.uiStyle)) {
+    if (look && !['claude', 'apple', 'gemini'].includes(look.uiStyle)) {
       look.uiStyle = 'claude';
       migrated = true;
     }

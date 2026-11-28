@@ -12,6 +12,7 @@ const path = require('node:path');
 const os = require('node:os');
 
 const { Store } = require('./lib/store');
+const { killAll } = require('./lib/run');
 const { ProjectService } = require('./lib/fsops');
 const { TexEnv } = require('./lib/texenv');
 const { CodeTools } = require('./lib/code-tools');
@@ -143,6 +144,21 @@ const overleafLive = new OverleafLiveManager({
 });
 
 const compiler = new Compiler({ store, project, tex, history, send, fallbackCacheRoot: USER_DATA });
+const { LtexService } = require('./lib/ltex');
+const ltex = new LtexService({ store, userData: USER_DATA });
+ltex.on('diagnostics', (payload) => send('grammar:diagnostics', payload));
+ltex.on('status', (status) => send('grammar:status', status));
+let grammarConfig = JSON.stringify(store.get('grammar', {}));
+handle('grammar:status', () => ltex.status());
+handle('grammar:update', async (file, text) => {
+  if (!store.get('grammar.enabled', true)) return { ok: false, error: '语法检查已关闭' };
+  try { return await ltex.update(file, text); } catch (err) { return { ok: false, error: err.message, code: err.code || '' }; }
+});
+handle('grammar:close', (file) => { ltex.close(file); return { ok: true }; });
+handle('grammar:codeActions', async (file, diagnostic) => {
+  try { return { ok: true, actions: await ltex.codeActions(file, diagnostic) }; } catch (err) { return { ok: false, error: err.message, actions: [] }; }
+});
+handle('grammar:restart', () => { ltex.stop(); return { ok: true }; });
 const { AgentSession } = require('./lib/agent-session');
 const agentSession = new AgentSession(send, USER_DATA, url => shell.openExternal(url));
 handle('agent:list', () => agentSession.list());
@@ -197,6 +213,7 @@ function createWindow() {
   watchSystemAccent();
   if (appearance.compact) query.set('bootCompact', '1');
   if (appearance.reduceMotion) query.set('bootReduceMotion', '1');
+  if (['full', 'subtle', 'off'].includes(appearance.effects)) query.set('bootEffects', appearance.effects);
   if (capture.enabled) {
     query.set('capture', '1');
     if (capture.view) query.set('view', capture.view);
@@ -327,6 +344,10 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  // TeX and other helpers run in their own process group; stop them so none outlive the app.
+  try { compiler.stop(); } catch {}
+  try { ltex.stop(); } catch {}
+  try { killAll(); } catch {}
   try {
     if (win && !win.isDestroyed() && !win.isMaximized()) store.set('ui.window', win.getBounds());
   } catch {}
@@ -437,6 +458,7 @@ function openPdfPopoutWindow(payload = {}) {
   });
   if (appearance.compact) query.set('bootCompact', '1');
   if (appearance.reduceMotion) query.set('bootReduceMotion', '1');
+  if (['full', 'subtle', 'off'].includes(appearance.effects)) query.set('bootEffects', appearance.effects);
   pdfPopoutWin.loadURL('app://folio/index.html?' + query.toString());
 
   pdfPopoutWin.once('ready-to-show', () => {
@@ -623,16 +645,17 @@ handle('settings:reset', async (section) => {
   return store.all();
 });
 handle('settings:defaults', async () => require('./lib/store').DEFAULT_SETTINGS);
-/** The saved interface style; anything unknown falls back to the default (Claude). */
+/** The saved palette; anything unknown falls back to the default (Claude). */
 function uiStyleOf(appearance) {
-  return appearance?.uiStyle === 'apple' ? 'apple' : 'claude';
+  return ['apple', 'gemini'].includes(appearance?.uiStyle) ? appearance.uiStyle : 'claude';
 }
 
 /** Window colour shown before the page paints, matched to each style's frame. */
 function windowBackground(style, theme) {
   const light = theme === 'light';
-  if (style === 'apple') return light ? '#ececec' : '#2b2b2d';
-  return light ? '#f5f4ed' : '#1f1e1d';
+  if (style === 'apple') return light ? '#f5f5f7' : '#1d1d1f';
+  if (style === 'gemini') return light ? '#f0f4f9' : '#131314';
+  return light ? '#f0eee6' : '#1f1e1d';
 }
 
 /** macOS accent colour from System Settings as #rrggbb, or null elsewhere. */
@@ -671,8 +694,10 @@ handle('window:look', async (req) => {
   return { accent: style === 'apple' ? systemAccent() : null };
 });
 
-handle('theme:native', async (shouldUseDark) => {
-  nativeTheme.themeSource = shouldUseDark ? 'dark' : 'light';
+// 'system' hands the choice back to macOS, so prefers-color-scheme (and the follow-system
+// setting) keeps tracking it; forcing 'light'/'dark' here would freeze that at the forced value.
+handle('theme:native', async (pref) => {
+  nativeTheme.themeSource = pref === 'system' ? 'system' : (pref === true || pref === 'dark') ? 'dark' : 'light';
   return { ok: true };
 });
 
@@ -1001,6 +1026,11 @@ handle('git:init', async () => git.init());
 // fs watch → renderer
 project.on('changed', (payload) => send('fs:changed', payload));
 store.on('change', () => {
+  const nextGrammar = JSON.stringify(store.get('grammar', {}));
+  if (nextGrammar !== grammarConfig) {
+    grammarConfig = nextGrammar;
+    if (!store.get('grammar.enabled', true)) ltex.stop(); else ltex.reconfigure();
+  }
   const language = store.get('general.language', 'zh-CN');
   const before = i18n.language;
   i18n.setLanguage(language);

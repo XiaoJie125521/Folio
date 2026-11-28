@@ -7,6 +7,7 @@ import { ctx } from './ctx.js';
 import { $, $$, icon, escapeHtml, toast, formatBytes, debounce } from './util.js';
 import { CODE_THEMES } from './code-themes.js';
 import {texHealth} from './tex-health.js';
+import { t } from './i18n.js';
 
 const PROVIDER_PRESETS = {
   deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', models: ['deepseek-flash', 'deepseek-reasoner', 'deepseek-chat'] },
@@ -113,9 +114,17 @@ export function createSettingsUI() {
       <div class="setting-card">
         ${switchRow('editor.autoCloseEnv', '\\begin 自动生成 \\end', '输入 \\begin{env} 后回车自动补全结束标记并缩进光标')}
         ${switchRow('editor.envErrorHint', '环境错误提示', '未知环境名或首尾不匹配时在 \\begin 处显示波浪线')}
+        ${switchRow('editor.refCheck', '引用检查', '\\ref 或 \\cite 找不到目标、\\label 重复定义时显示波浪线，并给出拼写相近的改法')}
+        ${switchRow('editor.unusedLabelHint', '淡化未引用的标签', '项目中没有被引用的 \\label 名称显示为浅色')}
+        ${switchRow('editor.mathSnippets', '数学快捷输入', '公式中 // 变分式、@a 变 \\alpha、x2 变 x_2、sum 变求和，Tab 跳到下一个空位；正文中 mk 变行内公式、dm 变行间公式。撤销一次可还原')}
         ${switchRow('editor.listItemAuto', '列表回车自动 \\item', '在 itemize / enumerate 内按回车自动续写 \\item，空项回车则退出列表')}
         ${switchRow('editor.autoCloseBrackets', '括号自动配对', '')}
         ${switchRow('editor.autoCloseQuotes', '引号自动配对', '')}
+      </div>
+      ${group('审阅与阅读')}
+      <div class="setting-card">
+        ${inputRow('editor.reviewAuthor', '修订署名', '写入 \\added[id=…] 的作者名，留空则不署名；多人修改时 PDF 中按作者区分颜色', { placeholder: '例如 LJ', width: 140 })}
+        ${switchRow('editor.visualMode', '可视模式', '光标不在的行把 \\alpha 显示为 α、\\textbf 显示为粗体、章节命令显示为标题样式，源码不变；光标所在行显示原文')}
       </div>
       ${group('悬浮预览')}
       <div class="setting-card">
@@ -140,6 +149,21 @@ export function createSettingsUI() {
         ${switchRow('editor.autosave', '自动保存', '编辑停止后自动写盘')}
         ${inputRow('editor.autosaveDelay', '自动保存延迟（ms）', '', { type: 'number', width: 110 })}
         ${switchRow('editor.chktex', 'ChkTeX 静态检查', '编译后自动运行 ChkTeX 语法规范检查')}
+      </div>
+      ${group('英文语法与拼写（LTeX+）')}
+      <div class="setting-card">
+        <div class="setting-row"><div class="setting-main"><div class="setting-name">检查组件</div><div class="setting-desc" id="grammarStatus">正在查看…</div></div></div>
+        ${switchRow('grammar.enabled', '语法与拼写检查', '用 LanguageTool 检查 .tex 和 .md 中英文的拼写与语法，蓝色波浪线标出，点灯泡可改正。中文不检查')}
+        ${selectRow('grammar.language', '检查语言', '', [['en-US', '英语（美国）'], ['en-GB', '英语（英国）'], ['de-DE', '德语'], ['fr', '法语'], ['es', '西班牙语'], ['auto', '自动识别']])}
+        ${switchRow('grammar.picky', '更严格的规则', '另外检查文风：长句、被动语态、口语化说法等')}
+        <div class="setting-row" style="align-items:flex-start">
+          <div class="setting-main"><div class="setting-name">个人词典</div><div class="setting-desc">每行一个词，不再算拼写错误</div></div>
+          <div class="setting-control" style="width:240px"><textarea class="input input-mono" rows="4" data-grammar-list="dictionary">${escapeHtml((s.grammar?.dictionary || []).join('\n'))}</textarea></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-main"><div class="setting-name">已关闭的规则与忽略记录</div><div class="setting-desc">${(s.grammar?.disabledRules || []).length} 条规则已关闭，${(s.grammar?.hiddenFalsePositives || []).length} 处已忽略</div></div>
+          <div class="setting-control"><button class="btn btn-sm" id="grammarResetRules">全部恢复</button></div>
+        </div>
       </div>`;
   }
 
@@ -154,7 +178,8 @@ export function createSettingsUI() {
         ${selectRow('build.bibliography', '文献引擎', '', [['biber', 'Biber（biblatex）'], ['bibtex', 'BibTeX（传统）']])}
         ${selectRow('build.recipe', '编译方式', '自动模式识别项目中的 latexmkrc。', [['auto', '自动（按引擎多遍编译）'], ['latexmk', 'latexmk 统一调度'], ['xelatex', '固定 XeLaTeX'], ['pdflatex', '固定 pdfLaTeX'], ['lualatex', '固定 LuaLaTeX']])}
         ${inputRow('build.maxRuns', '最大编译遍数', '用于交叉引用稳定', { type: 'number', width: 100 })}
-        ${inputRow('build.timeout', '单次编译超时（秒）', '', { type: 'number', width: 100 })}
+        ${inputRow('build.timeout', '单次编译超时（秒）', '每一遍排版的最长时间，超时即终止进程', { type: 'number', width: 100 })}
+        ${inputRow('build.stallTimeout', '无输出判定卡死（秒）', '排版程序这么久没有任何输出就终止它（死循环宏等）；LuaTeX 首次建字体库时自动放宽；0 为关闭', { type: 'number', width: 100 })}
         ${inputRow('build.extraArgs', '附加编译参数', '例如 -shell-escape，留空则不添加', { placeholder: '-shell-escape' })}
       </div>
       ${group('自动编译')}
@@ -335,7 +360,8 @@ export function createSettingsUI() {
       <h2 class="settings-section-title">外观与主题</h2>
       <p class="settings-section-desc">选择适合长时间写作的界面样式与明暗主题，调整界面缩放和 PDF 阅读配色。</p>
       ${group('视觉风格')}
-      <div class="setting-card">${selectRow('appearance.uiStyle', '界面样式', '样式与明暗主题独立，可随时切换。', [['claude','Claude · 暖色简洁'],['apple','Apple · 原生风格']])}</div>
+      <div class="setting-card">${selectRow('appearance.uiStyle', '配色', '三套配色共用同一套版式、字体与圆角，各有自己的光效，与明暗主题独立。', [['apple','Apple · 中性灰白'],['claude','Claude · 暖色纸感'],['gemini','Gemini · 冷调蓝灰']])}
+        ${selectRow('appearance.effects', '特效与光效', 'Apple 是玻璃高光与跟随指针的光，Gemini 是流动的渐变光，Claude 是暖光与纸纹；编译时 PDF 四周会亮起对应的光。', [['full','完整'],['subtle','柔和（无动画）'],['off','关闭特效']])}</div>
       ${group('主题')}
       <div class="theme-cards">
         <button class="theme-card ${s.appearance.theme === 'light' ? 'active' : ''}" data-theme-choice="light">
@@ -498,7 +524,7 @@ export function createSettingsUI() {
     const map = { editor: renderEditor, build: renderBuild, tex: renderTex, ai: renderAi, agent: renderAgent, appearance: renderAppearance, keys: renderKeys, files: renderFiles, about: renderAbout };
     body.innerHTML = (map[currentSection] || renderEditor)();
     const title = body.querySelector('.settings-section-title');
-    if (title) title.dataset.efLabel = '// ' + ({ editor:'EDITOR',build:'BUILD & PREVIEW',tex:'TEX ENVIRONMENT',ai:'ASK',agent:'AGENT',appearance:'APPEARANCE',keys:'KEYBOARD SHORTCUTS',files:'FILES & BACKUPS',about:'ABOUT' }[currentSection] || 'SETTINGS');
+    if (title) title.dataset.eyebrow = t({ editor:'写作', build:'编译', tex:'TeX 环境', ai:'AI 助手', agent:'AI 助手', appearance:'外观', keys:'键盘', files:'文件', about:'关于' }[currentSection] || '设置');
     body.scrollTop = 0;
     bind(body);
   }
@@ -527,6 +553,24 @@ export function createSettingsUI() {
         node.addEventListener(type === 'number' ? 'change' : 'input', debounce(() => set(path, coerce(node.value, path)), type === 'number' ? 0 : 260));
       }
     }
+
+    // grammar check
+    const grammarStatus = $('#grammarStatus', body);
+    if (grammarStatus) {
+      ctx.api.grammar?.status().then((st) => {
+        grammarStatus.textContent = st?.installed
+          ? `LTeX+ ${st.version}（${st.state === 'ready' ? '运行中' : st.state === 'starting' ? '启动中' : '打开 .tex 或 .md 时启动'}）`
+          : `未找到 LTeX+。把 ltex-ls-plus 解压到 ${st?.toolsDir || '数据目录/tools'} 即可`;
+      }).catch(() => { grammarStatus.textContent = '无法读取状态'; });
+    }
+    for (const area of $$('[data-grammar-list]', body)) {
+      area.addEventListener('change', () => set(`grammar.${area.dataset.grammarList}`, [...new Set(area.value.split(/\r?\n/).map((w) => w.trim()).filter(Boolean))]));
+    }
+    $('#grammarResetRules', body)?.addEventListener('click', async () => {
+      await set('grammar.disabledRules', []);
+      await set('grammar.hiddenFalsePositives', []);
+      renderSection();
+    });
 
     // theme cards
     for (const card of $$('[data-theme-choice]', body)) {

@@ -1,0 +1,227 @@
+/* ============================================================================
+   Folio · Markdown reading view
+
+   After Obsidian's default theme (the reading view of Obsidian 1.15, values
+   taken from its app.css) with the text font the user set there:
+   Times New Roman for Latin, Source Han Serif SC for Chinese.
+   16px text at line-height 1.5 in a 700px column; headings by size and weight
+   only; a 2px purple rule for quotes and embeds; tinted callouts; tags as
+   purple capsules. Follows Folio's light/dark theme.
+   ========================================================================== */
+
+.md-preview {
+  --md-font: "Times New Roman", "Source Han Serif SC", "Source Han Serif CN", "Noto Serif CJK SC", "Songti SC", serif;
+  --md-size: 16px;
+  --md-bg: var(--surface-1);
+  --md-text: #222222;
+  --md-muted: #5c5c5c;
+  --md-faint: #ababab;
+  --md-border: #e4e4e4;
+  --md-code-bg: rgba(0, 0, 0, 0.025);
+  --md-accent: hsl(258 88% 66%);           /* links, tags */
+  --md-accent-ui: hsl(257 89% 71%);        /* quote rule, checkboxes, embeds */
+  --md-highlight: color-mix(in oklch, #e0ac00 30%, transparent);
+  --md-p: 1rem;
+  --c-blue: #086ddd; --c-cyan: #00bfbc; --c-green: #08b94e; --c-orange: #ec7500;
+  --c-red: #e93147; --c-purple: #7852ee; --c-grey: #9e9e9e;
+
+  color: var(--md-text);
+  font-family: var(--md-font);
+  font-size: var(--md-size);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  user-select: text;
+  max-width: 100%;
+  font-variant-ligatures: common-ligatures;
+}
+html[data-theme="dark"] .md-preview {
+  --md-text: #dadada;
+  --md-muted: #b3b3b3;
+  --md-faint: #666666;
+  --md-border: #333333;
+  --md-code-bg: rgba(255, 255, 255, 0.06);
+  --md-accent: hsl(255 90% 76%);
+  --md-accent-ui: hsl(258 88% 66%);
+  --md-highlight: color-mix(in oklch, #e0de71 30%, transparent);
+  --c-blue: #027aff; --c-cyan: #53dfdd; --c-green: #44cf6e; --c-orange: #e9973f;
+  --c-red: #fb464c; --c-purple: #a882ff;
+}
+.md-preview ::selection { background: color-mix(in oklch, var(--md-accent-ui) 22%, transparent); }
+
+/* the note in the preview pane: no paper card, the pane is the page */
+.preview.md-mode .preview-stage { background: var(--md-pane-bg, var(--surface-1)); padding: 0; }
+.md-in-pane {
+  max-width: calc(700px + 64px); min-height: 100%; margin: 0 auto;
+  padding: 28px clamp(18px, 6%, 32px) 40vh;
+  background: transparent;
+}
+.md-in-pane .md-inline-title {
+  margin: 0 0 0.5em; font-size: 1.618em; font-weight: 700; line-height: 1.2; letter-spacing: -0.015em;
+  white-space: pre-wrap;
+}
+
+/* the small preview in the Markdown tools dialog */
+.md-split .md-preview, #mdPreview { --md-size: 14px; }
+
+/* ------------------------------------------------------------ blocks */
+.md-preview > :first-child { margin-top: 0; }
+.md-preview p { margin: var(--md-p) 0; unicode-bidi: plaintext; }
+.md-preview strong, .md-preview b { font-weight: 700; }
+
+.md-preview :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--md-p) 0; color: inherit; font-family: inherit; border: 0; padding: 0;
+}
+.md-preview :is(p, pre, table, ul, ol, blockquote, .callout, .md-math-block) + :is(h1, h2, h3, h4, h5, h6) { margin-top: calc(var(--md-p) * 2.5); }
+.md-preview h1 { font-size: 1.618em; font-weight: 700; line-height: 1.2; letter-spacing: -0.015em; }
+.md-preview h2 { font-size: 1.462em; font-weight: 680; line-height: 1.2; letter-spacing: -0.011em; }
+.md-preview h3 { font-size: 1.318em; font-weight: 660; line-height: 1.3; letter-spacing: -0.008em; }
+.md-preview h4 { font-size: 1.188em; font-weight: 640; line-height: 1.4; letter-spacing: -0.005em; }
+.md-preview h5 { font-size: 1.076em; font-weight: 620; line-height: 1.5; }
+.md-preview h6 { font-size: 1em; font-weight: 600; line-height: 1.5; }
+
+.md-preview hr { border: 0; border-top: 2px solid var(--md-border); margin: 2rem 0; }
+
+.md-preview blockquote {
+  margin: var(--md-p) 0; padding: 0 0 0 24px; background: none; border-radius: 0;
+  border-left: 2px solid var(--md-accent-ui); color: inherit; font-style: normal;
+}
+.md-preview blockquote > :first-child { margin-top: 0; }
+.md-preview blockquote > :last-child { margin-bottom: 0; }
+
+/* lists: small faint dots, 3ch indent */
+.md-preview :is(ul, ol) { padding: 0; margin: var(--md-p) 0; }
+.md-preview :is(ul, ol) :is(ul, ol) { margin: 0; }
+.md-preview :is(ul, ol) > li { margin: 0 0 0 3ch; padding: 0.075em 0; }
+.md-preview :is(ul, ol) :is(ul, ol) > li { margin-left: 2.25em; }
+.md-preview li::marker { color: var(--md-faint); }
+.md-preview ol > li::marker { color: var(--md-muted); }
+.md-preview li > p:first-child { margin-top: 0; }
+.md-preview li > p:last-child { margin-bottom: 0; }
+
+/* tasks: a rounded square that fills with the accent */
+.md-preview li.task-list-item { list-style: none; margin-left: 0; padding-left: 1.6em; position: relative; text-decoration: none; }
+.md-preview li.task-list-item > .task-checkbox {
+  appearance: none; -webkit-appearance: none; position: absolute; left: 0; top: 0.3em;
+  width: 1em; height: 1em; margin: 0; border: 1px solid var(--md-faint); border-radius: 4px;
+  background: transparent; cursor: pointer; transition: box-shadow 0.15s ease-in-out;
+}
+.md-preview li.task-list-item > .task-checkbox:hover { border-color: var(--md-muted); }
+.md-preview li.task-list-item > .task-checkbox:checked { background: var(--md-accent-ui); border-color: var(--md-accent-ui); }
+.md-preview li.task-list-item > .task-checkbox:checked::after {
+  content: ""; position: absolute; inset: 0; background: var(--md-bg);
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 10"><path d="M1 5.2 4.3 8.5 11 1.5" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center / 62% no-repeat;
+}
+.md-preview li.task-list-item.is-checked { color: var(--md-muted); text-decoration: line-through; text-decoration-color: var(--md-faint); }
+.md-preview li.task-list-item.is-checked li { text-decoration: none; }
+
+/* code */
+.md-preview code {
+  font-family: var(--font-mono); font-size: 0.875em; color: var(--md-text);
+  background: var(--md-code-bg); padding: 0.15em 0.3em; border-radius: 4px; border: 0;
+  -webkit-box-decoration-break: clone;
+}
+.md-preview pre, .md-preview pre.md-code {
+  margin: var(--md-p) 0; padding: 12px 16px; background: var(--md-code-bg); border: 0; border-radius: 4px;
+  white-space: pre-wrap; overflow-x: auto; line-height: 1.5;
+}
+.md-preview pre code { background: none; padding: 0; font-size: 0.875em; }
+
+/* tables: hairlines all round, bold header, no fill */
+.md-preview table, .md-preview table.md-table { border-collapse: collapse; margin: var(--md-p) 0; width: auto; max-width: 100%; font-size: 1em; }
+.md-preview :is(th, td) { border: 1px solid var(--md-border); padding: 4px 8px; text-align: left; vertical-align: top; line-height: 1.3; min-width: 6ch; }
+.md-preview th { background: none; font-weight: 600; }
+
+/* images and maths */
+.md-preview img, .md-preview .md-embed-image { max-width: 100%; border-radius: 0; }
+.md-preview .md-math-block { margin: var(--md-p) 0; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.md-preview .md-math-error { color: var(--c-red); }
+.md-preview .katex { font-size: 1.1em; }
+
+/* ------------------------------------------------------------ inline */
+.md-preview a {
+  color: var(--md-accent); text-decoration: underline; text-decoration-thickness: auto; text-underline-offset: 0.12em;
+  border: 0; cursor: pointer;
+}
+.md-preview a:hover { color: hsl(from var(--md-accent) h s calc(l + 6)); }
+.md-preview a[href^="http"]::after {
+  content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-left: 0.15em; vertical-align: -0.05em;
+  background: currentColor; opacity: 0.8;
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>') center / contain no-repeat;
+}
+.md-preview .md-wikilink.is-unresolved { opacity: 0.7; text-decoration-color: color-mix(in oklch, var(--md-accent-ui) 30%, transparent); border: 0; }
+.md-preview .md-wikilink.is-unresolved:hover { opacity: 1; }
+.md-preview mark { background: var(--md-highlight); color: var(--md-text); padding: 0; border-radius: 0; }
+.md-preview del { color: inherit; }
+.md-preview .md-tag {
+  display: inline; padding: 0.25em 0.65em; margin-right: 4px; border: 0; border-radius: 2em; line-height: 1;
+  font-size: 0.875em; white-space: nowrap; text-decoration: none;
+  color: var(--md-accent); background: color-mix(in oklch, var(--md-accent-ui) 10%, transparent);
+}
+.md-preview .md-tag:hover { background: color-mix(in oklch, var(--md-accent-ui) 20%, transparent); color: var(--md-accent); }
+.md-preview .md-file-chip {
+  font-family: var(--font-ui); font-size: 0.6em; font-weight: 700; padding: 0 4px; margin-right: 4px; border-radius: 3px;
+  background: color-mix(in oklch, var(--c-red) 14%, transparent); color: var(--c-red); vertical-align: 0.15em;
+}
+
+/* ------------------------------------------------------------ properties */
+.md-preview .md-properties {
+  margin: 0 0 1.5em; padding: 8px 0; border: 0; border-bottom: 1px solid var(--md-border); border-radius: 0; background: none;
+  font-family: var(--font-ui); font-size: 0.875em; line-height: 1.6;
+}
+.md-preview .md-prop { display: flex; gap: 12px; padding: 3px 0; }
+.md-preview .md-prop-key { flex: 0 0 9em; color: var(--md-muted); font-family: inherit; font-size: inherit; padding: 0; }
+.md-preview .md-prop-val { flex: 1; min-width: 0; color: var(--md-text); }
+.md-preview .md-prop-chip { display: inline-block; padding: 0 8px; border-radius: 2em; background: var(--md-code-bg); font-size: 0.95em; }
+
+/* ------------------------------------------------------------ embeds */
+.md-preview .md-embed-block { margin: var(--md-p) 0; }
+.md-preview .md-embed-note { border-left: 2px solid var(--md-accent-ui); padding: 0 0 0 24px; background: none; border-radius: 0; }
+.md-preview .md-embed-head { font-family: var(--font-ui); font-size: 0.8em; margin-bottom: 2px; }
+.md-preview .md-embed-head a { color: var(--md-muted); text-decoration: none; }
+.md-preview .md-embed-body > :first-child { margin-top: 0.25em; }
+.md-preview .md-embed-body > :last-child { margin-bottom: 0; }
+
+/* ------------------------------------------------------------ callouts */
+.md-preview .callout {
+  --callout-color: var(--c-blue);
+  margin: 1em 0; padding: 12px 12px 12px 24px; border: 0; border-radius: 4px;
+  background: color-mix(in oklch, var(--callout-color) 10%, transparent);
+}
+.md-preview .callout-title {
+  display: flex; align-items: flex-start; gap: 4px; padding: 0; line-height: 1.3; list-style: none;
+  color: var(--callout-color); font-weight: 600;
+}
+.md-preview .callout-title-inner { color: var(--callout-color); }
+.md-preview .callout-icon {
+  width: 1.05em; height: 1.05em; margin-top: 0.12em; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.md-preview summary.callout-title { cursor: pointer; }
+.md-preview summary.callout-title::-webkit-details-marker { display: none; }
+.md-preview summary.callout-title::after {
+  content: ""; width: 1em; height: 1em; margin-top: 0.15em; flex: none; background: currentColor; opacity: 0.8;
+  transform: rotate(-90deg); transition: transform 0.1s ease-in-out;
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>') center / contain no-repeat;
+}
+.md-preview details.callout[open] > summary.callout-title::after { transform: none; }
+.md-preview .callout-content { margin: 0; padding: 0; color: inherit; overflow-x: auto; }
+.md-preview .callout-content > :first-child { margin-top: var(--md-p); }
+.md-preview .callout-content > :last-child { margin-bottom: 0; }
+.md-preview .callout-content .callout { margin-top: 20px; }
+.md-preview .callout:is([data-callout="abstract"], [data-callout="tip"]) { --callout-color: var(--c-cyan); }
+.md-preview .callout[data-callout="success"] { --callout-color: var(--c-green); }
+.md-preview .callout:is([data-callout="question"], [data-callout="warning"]) { --callout-color: var(--c-orange); }
+.md-preview .callout:is([data-callout="failure"], [data-callout="danger"], [data-callout="bug"]) { --callout-color: var(--c-red); }
+.md-preview .callout[data-callout="example"] { --callout-color: var(--c-purple); }
+.md-preview .callout[data-callout="quote"] { --callout-color: var(--c-grey); }
+
+/* ------------------------------------------------------------ citations */
+.md-preview .md-cite { color: var(--md-accent); cursor: help; }
+.md-preview sup.md-cite { font-size: 0.72em; line-height: 0; margin-left: 1px; }
+.md-preview .md-cite.narrative { font-size: inherit; }
+.md-preview .md-cite.missing { color: var(--c-orange); border-bottom: 1px dashed var(--c-orange); font-size: 0.85em; }
+.md-preview .md-references { margin-top: 2.5rem; padding-top: 0.75rem; border-top: 2px solid var(--md-border); }
+.md-preview .md-references h2 { font-size: 1.188em; margin: 0 0 0.5em; }
+.md-preview .md-references ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.md-preview .md-references li { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin: 0; padding: 0; font-size: 0.9em; line-height: 1.5; color: var(--md-muted); }
+.md-preview .md-ref-num { color: var(--md-faint); font-variant-numeric: tabular-nums; }

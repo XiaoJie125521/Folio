@@ -41,4 +41,13 @@ for (const [value, expected] of [[2048,10000],[4096,4096]]) {
   const store = new Store(dir); assert.equal(store.get('ai.maxTokens'),expected);
   store.set('ai.maxTokens',2048); assert.equal(new Store(dir).get('ai.maxTokens'),2048);
 }
-console.log('PASS: document-order outline, nested inputs/cycles, real paper order, precise diff and token defaults/migration.');
+// Word wrap: on by default; an old stored `false` is switched once, a later choice to turn it off is kept.
+assert.equal(DEFAULT_SETTINGS.editor.wordWrap, true);
+{
+  const dir = path.resolve('.capture/wrap-' + Date.now()); fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(path.join(dir,'settings.json'), JSON.stringify({ editor: { wordWrap:false }, migrations: { prompts133:true } }));
+  const store = new Store(dir); assert.equal(store.get('editor.wordWrap'), true);
+  store.set('editor.wordWrap', false); assert.equal(new Store(dir).get('editor.wordWrap'), false);
+  fs.rmSync(dir, { recursive:true, force:true });
+}
+console.log('PASS: document-order outline, nested inputs/cycles, real paper order, precise diff, token defaults/migration and word-wrap default.');

@@ -10,10 +10,12 @@ import { monaco } from './editor.js';
 import { renderMarkdown } from './markdown.js';
 import {
   buildVaultIndex, resolveLinkTarget, splitWikiTarget, noteName, unlinkedMentions, noteSection, subpathLine,
-  normalizeRel, isImagePath, WIKILINK_RE, headingKey, parseFrontmatter
+  normalizeRel, isImagePath, WIKILINK_RE, headingKey, parseFrontmatter, toList
 } from './note-parse.js';
+import { parseBib } from './bib.js';
+import { formatGBT } from './md-cite.js';
 import { pageFromSubpath } from './reader-annotations.js';
-import { $$, escapeHtml, icon, debounce, baseName, joinPath, relPath, toast } from './util.js';
+import { $$, escapeHtml, icon, debounce, baseName, joinPath, relPath, toast, dirName } from './util.js';
 
 const isMd = (path) => /\.(md|markdown)$/i.test(String(path || ''));
 const TASK_TOGGLE_RE = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[([ xX/-])\]/;
@@ -186,12 +188,42 @@ export class NoteVault {
     return true;
   }
 
+  /* ------------------------------------------------------------ citations */
+  /**
+   * .bib entries a note can cite: files named in its `bibliography:` property first,
+   * then the open project's .bib files. Unread files load in the background and re-render.
+   */
+  citeEntries(path) {
+    this.bibCache ||= new Map();
+    const own = [];
+    const fm = parseFrontmatter(this.noteText(path) || '');
+    for (const rel of toList(fm.data?.bibliography)) {
+      const file = /^(?:\/|[A-Za-z]:)/.test(rel) ? rel : joinPath(dirName(path), rel);
+      const cached = this.bibCache.get(file);
+      if (cached?.entries) { own.push(...cached.entries); continue; }
+      if (cached) continue;
+      this.bibCache.set(file, { loading: true });
+      void ctx.api.fs.read(file).then((res) => {
+        this.bibCache.set(file, { entries: res?.ok ? parseBib(res.text || '') : [] });
+        this.schedulePane();
+      });
+    }
+    return [...own, ...(ctx.state.bibEntries || [])];
+  }
+
+  citeLookup(path) {
+    const map = new Map();
+    for (const entry of this.citeEntries(path)) if (!map.has(entry.key)) map.set(entry.key, entry);
+    return (key) => map.get(key) || null;
+  }
+
   /* ------------------------------------------------------------ preview pane */
   paneOptions(path, depth = 0) {
     return {
       vault: true,
       math: true,
       depth,
+      citeLookup: depth ? undefined : this.citeLookup(path),
       resolveLink: (target) => {
         const hit = target ? this.resolve(target, path) : path;
         return hit ? { path: hit } : null;
@@ -237,7 +269,9 @@ export class NoteVault {
     const text = this.noteText(this.panePath);
     if (text == null) return;
     const scroll = this.paneStage?.scrollTop || 0;
-    this.pane.innerHTML = renderMarkdown(text, this.paneOptions(this.panePath));
+    // Like Obsidian's inline title: the file name heads the note.
+    const title = baseName(this.panePath).replace(/\.(md|markdown)$/i, '');
+    this.pane.innerHTML = `<div class="md-inline-title">${escapeHtml(title)}</div>${renderMarkdown(text, this.paneOptions(this.panePath))}`;
     if (this.paneStage) this.paneStage.scrollTop = scroll;
   }
 
@@ -310,7 +344,7 @@ export class NoteVault {
   /* ------------------------------------------------------------ editor */
   registerEditorProviders() {
     monaco.languages.registerCompletionItemProvider('markdown', {
-      triggerCharacters: ['[', '#', '|'],
+      triggerCharacters: ['[', '#', '|', '@'],
       provideCompletionItems: (model, position) => this.completions(model, position)
     });
     monaco.languages.registerHoverProvider('markdown', {
@@ -319,9 +353,29 @@ export class NoteVault {
   }
 
   completions(model, position) {
-    if (!this.index) return { suggestions: [] };
     const line = model.getLineContent(position.lineNumber);
     const before = line.slice(0, position.column - 1);
+    const cite = before.match(/(?:^|[\s[;(（，])-?@([\p{L}\p{N}_:.\-/]*)$/u);
+    if (cite) {
+      const word = cite[1];
+      const seen = new Set();
+      const suggestions = [];
+      for (const e of this.citeEntries(ctx.state.activePath)) {
+        if (seen.has(e.key)) continue;
+        seen.add(e.key);
+        suggestions.push({
+          label: { label: e.key, description: [e.authorShort, e.year].filter(Boolean).join(' · ') },
+          kind: monaco.languages.CompletionItemKind.Reference,
+          detail: e.title,
+          documentation: formatGBT(e),
+          filterText: `${e.key} ${e.title} ${e.author} ${e.year}`,
+          insertText: e.key,
+          range: new monaco.Range(position.lineNumber, position.column - word.length, position.lineNumber, position.column)
+        });
+      }
+      return { suggestions };
+    }
+    if (!this.index) return { suggestions: [] };
     const after = line.slice(position.column - 1);
     const closing = after.startsWith(']]');
     const from = ctx.state.activePath;
