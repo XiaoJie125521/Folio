@@ -23,6 +23,7 @@
     "test:appearance": "node scripts/test-appearance.cjs",
     "test:editing": "node scripts/test-appearance.cjs tests/ui-202.mjs",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "app:mac": "node scripts/install-mac.cjs"
   },
   "devDependencies": {

@@ -11,6 +11,7 @@ Each is distributed under its own license; this file is informational only.
 | Chromium | bundled with Electron | BSD-3-Clause and others | Rendering engine |
 | Node.js | bundled with Electron | MIT | Main-process runtime |
 | KaTeX | 0.19.1 | MIT | Instant floating math previews |
+| quiver | commit acf2b0d | MIT | Commutative diagram editor (`src/public/quiver/`, Folio changes in `FOLIO-PATCHES.md`) |
 | adm-zip | 0.6.1 | MIT | Import and compare Overleaf project archives |
 | Monaco Editor | 0.57.0 | MIT | Source editor |
 | PDF.js / pdfjs-dist | 5.4.624 | Apache-2.0 | Offline PDF reading, scalable rendering and selectable text |
@@ -38,6 +39,7 @@ from these projects are redistributed with Folio.
 | `latexdiff` | CTAN latexdiff | GPL |
 | `mpm`, `miktex`, `tlmgr` | MiKTeX / TeX Live | respective licenses |
 | Git | Git for Windows | GPL-2.0 |
+| `ltex-ls-plus` (optional, installed by the user) | LTeX+ / LanguageTool | MPL-2.0 / LGPL-2.1 |
 
 ## Fonts and assets
 
@@ -54,6 +56,8 @@ the user (OpenAI, DeepSeek, Anthropic, Google, Moonshot or a compatible service)
 and are subject to that provider's terms and privacy policy.
 
 KaTeX copyright and license: [docs/licenses/KaTeX-LICENSE.txt](docs/licenses/KaTeX-LICENSE.txt).
+
+quiver copyright (c) 2018 varkor, MIT License: [src/public/quiver/LICENSE](src/public/quiver/LICENSE).
 
 ## Saira
 
