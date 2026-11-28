@@ -37,28 +37,47 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
     await evalJs(`window.__folio.preview.openPdf(${JSON.stringify(pdf)},{standalone:true})`);
     await until('window.__folio.preview.pageEls.length>1 && !!window.__folio.preview.pdfDocument', 'pdf open');
     const total = await evalJs('window.__folio.preview.pageEls.length');
-    await gesture('document.querySelector("[data-cmd=\\"preview.fullscreen\\"]").click()');
-    await until('document.fullscreenElement?.id==="previewPane"', 'pane full screen');
-    // macOS animates into and out of full screen, and a change requested mid-animation is lost,
-    // so let each animation finish (about 0.7 s) before the next step.
-    await sleep(1200); await shot('.capture/features-pdf-fullscreen.png');
-    await gesture('document.exitFullscreen()');
-    await until('!document.fullscreenElement', 'leave full screen');
-    await sleep(1200);
+    const normalWidth = await evalJs('innerWidth');
+    const enterFullscreen = () => gesture('document.querySelector("[data-cmd=\\"preview.fullscreen\\"]").click()');
+    // Not awaited through CDP: a lost exit never settles its promise and would stall the run.
+    const exitFullscreen = () => evalJs('window.__exited=false;document.exitFullscreen().then(()=>{window.__exited=true});true');
+    const normalAgain = `window.__exited && !document.fullscreenElement && Math.abs(innerWidth-${normalWidth})<=1`;
+    const presenting = '!!document.fullscreenElement?.classList.contains("pdf-present")';
 
-    await evalJs('window.__folio.preview.scrollToPage(1)'); await sleep(300);
+    // macOS animates into and out of full screen (about 0.7 s). Leaving while the window is
+    // still entering used to strand the page in full screen with the window back to normal.
+    await enterFullscreen();
+    await until('document.fullscreenElement?.id==="previewPane"', 'pane full screen');
+    await exitFullscreen();
+    await until(normalAgain, 'leaving mid-animation puts page and window back to normal');
+
+    await enterFullscreen();
+    await until('document.fullscreenElement?.id==="previewPane"', 'pane full screen');
+    // Let this enter finish, so the exit below is an ordinary one that is still animating
+    // when the presentation starts.
+    await sleep(1200); await shot('.capture/features-pdf-fullscreen.png');
+    await exitFullscreen();
+    await until('window.__exited && !document.fullscreenElement', 'leave full screen');
+
+    // A presentation started while the window is still leaving used to be closed when the
+    // leave animation ended; it now waits for it. Checked again after the steps below.
+    await evalJs('window.__folio.preview.scrollToPage(1)');
+    await until('window.__folio.preview.current===1', 'back on page 1');
     await gesture('document.querySelector("[data-cmd=\\"preview.present\\"]").click()');
+    await until(presenting, 'presentation takes the screen');
     await until('!!document.querySelector(".pdf-present .pp-page")', 'first slide');
-    assert.equal(await evalJs('document.querySelector(".pp-count").textContent'), '1 / ' + total);
-    const size = await evalJs('(()=>{const p=document.querySelector(".pp-page").getBoundingClientRect();return {w:p.width,h:p.height,vw:innerWidth,vh:innerHeight}})()');
-    assert.ok(size.w <= size.vw + 1 && size.h <= size.vh + 1 && (Math.abs(size.h - size.vh) <= 2 || Math.abs(size.w - size.vw) <= 2), 'slide fits the screen: ' + JSON.stringify(size));
+    assert.equal(await evalJs('document.querySelector(".pp-count")?.textContent'), '1 / ' + total, 'presentation opens on page 1');
+    const fits = '(()=>{const p=document.querySelector(".pp-page")?.getBoundingClientRect();if(!p)return false;const w=p.width,h=p.height,vw=innerWidth,vh=innerHeight;return w<=vw+1&&h<=vh+1&&(Math.abs(h-vh)<=2||Math.abs(w-vw)<=2)})()';
+    const size = '(()=>{const p=document.querySelector(".pp-page")?.getBoundingClientRect();return p?JSON.stringify({w:p.width,h:p.height,vw:innerWidth,vh:innerHeight}):"no slide"})()';
+    await until(fits, 'slide fits the screen').catch(async (err) => { throw Error(err.message + ': ' + await evalJs(size)); });
     await sleep(300); await shot('.capture/features-present.png');
     await press('ArrowRight', 'ArrowRight', 39);
-    await until(`document.querySelector(".pp-count").textContent==="2 / ${total}"`, 'next slide');
+    await until(`document.querySelector(".pp-count")?.textContent==="2 / ${total}"`, 'next slide');
     await press('End', 'End', 35);
-    await until(`document.querySelector(".pp-count").textContent==="${total} / ${total}"`, 'last slide');
+    await until(`document.querySelector(".pp-count")?.textContent==="${total} / ${total}"`, 'last slide');
     await press('ArrowRight', 'ArrowRight', 39); await sleep(150);
-    assert.equal(await evalJs('document.querySelector(".pp-count").textContent'), total + ' / ' + total, 'stops at the last page');
+    assert.equal(await evalJs('document.querySelector(".pp-count")?.textContent'), total + ' / ' + total, 'stops at the last page');
+    assert.ok(await evalJs(presenting), 'presentation started right after leaving full screen stays open');
     await press('Escape', 'Escape', 27);
     await until('!document.querySelector(".pdf-present") && !document.fullscreenElement', 'leave presentation');
   } else console.log('skip PDF full screen / presentation: samples/demo/main.pdf not found');

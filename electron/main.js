@@ -5,7 +5,7 @@
  * TeX toolchain, keeps settings/history/state and supports screenshot capture
  * for automated visual verification.
  */
-const { app, BrowserWindow, ipcMain, protocol, net, shell, dialog: electronDialog, clipboard, Menu, nativeTheme, safeStorage, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, session, shell, dialog: electronDialog, clipboard, Menu, nativeTheme, safeStorage, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const fsp = fs.promises;
 const path = require('node:path');
@@ -207,6 +207,7 @@ function createWindow() {
       backgroundThrottling: false
     }
   });
+  guardFullscreenAnimation(win);
 
   const query = new URLSearchParams();
   query.set('bootStyle', initialStyle);
@@ -289,6 +290,62 @@ function createWindow() {
   });
 }
 
+// ----------------------------------------------------------- full screen (macOS)
+// macOS animates into and out of full screen (about 0.7 s) and Electron queues a change that
+// arrives mid-animation. With the page's Fullscreen API that goes wrong both ways:
+//  - leaving while the window is still entering (Esc, document.exitFullscreen()): the window
+//    leaves, but the page is never told, so document.fullscreenElement stays set and the
+//    exitFullscreen() promise never settles;
+//  - entering while the window is still leaving: the window throws the page out of full screen
+//    again when that animation ends (a presentation started right after leaving closes at once).
+// So page requests for full screen wait until the window has settled, and after each animation
+// Chromium resends the page its view properties, which carry the real full-screen state.
+const fullscreenGuards = new WeakMap();
+const FULLSCREEN_HOLD_LIMIT = 2500; // never hold a request longer than this, whatever happens
+
+function guardFullscreenAnimation(w) {
+  if (!isMac) return;
+  let settled = w.isFullScreen(); // state after the last finished animation
+  let exitQueued = false;         // page left while the window was still entering
+  let held = [];
+  let limit = null;
+  // isFullScreen() flips when an animation starts; a queued exit starts only after the enter ends.
+  const animating = () => exitQueued || w.isFullScreen() !== settled;
+  const finish = () => {
+    clearTimeout(limit); limit = null;
+    exitQueued = false;
+    const grants = held; held = [];
+    if (w.isDestroyed() || w.webContents.isDestroyed()) return;
+    // Re-applying the zoom level makes Chromium resend the view properties; nothing else changes.
+    w.webContents.setZoomLevel(w.webContents.getZoomLevel());
+    for (const grant of grants) grant(true);
+  };
+  const onSettled = (state) => {
+    settled = state;
+    if (!state) exitQueued = false;
+    // Electron starts a queued animation right after this event; decide once it has.
+    setImmediate(() => { if (!w.isDestroyed() && !animating()) finish(); });
+  };
+  w.on('enter-full-screen', () => onSettled(true));
+  w.on('leave-full-screen', () => onSettled(false));
+  w.webContents.on('leave-html-full-screen', () => { if (!settled && w.isFullScreen()) exitQueued = true; });
+  w.on('closed', () => { clearTimeout(limit); held = []; });
+  fullscreenGuards.set(w.webContents, {
+    animating,
+    hold(grant) {
+      held.push(grant);
+      if (!limit) limit = setTimeout(finish, FULLSCREEN_HOLD_LIMIT);
+    }
+  });
+}
+
+function handlePermissionRequest(contents, permission, callback) {
+  const guard = permission === 'fullscreen' && fullscreenGuards.get(contents);
+  if (guard && guard.animating()) { guard.hold(callback); return; }
+  // Everything else keeps Electron's behaviour without a handler.
+  callback(true);
+}
+
 function debounce(fn, ms) {
   let t;
   return (...args) => {
@@ -328,6 +385,7 @@ app.whenReady().then(async () => {
     catch(error){console.error(error.message);app.exit(1);}return;
   }
 
+  if (isMac) session.defaultSession.setPermissionRequestHandler(handlePermissionRequest);
   createWindow();
   windowInitialized = true;
   setupMenu();
@@ -451,6 +509,7 @@ function openPdfPopoutWindow(payload = {}) {
       backgroundThrottling: false
     }
   });
+  guardFullscreenAnimation(pdfPopoutWin);
 
   const query = new URLSearchParams({
     pdfPopout: '1',
