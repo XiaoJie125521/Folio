@@ -29,9 +29,10 @@ function run(argv) {
   }));
 }`;
 
-/** The .app bundle around this Electron executable (…/Folio.app/Contents/MacOS/Folio). */
+/** The .app bundle around this Electron executable (…/Folio.app/Contents/MacOS/Folio). It is a
+ *  macOS path, so it is resolved the POSIX way wherever the code runs. */
 function bundlePath(execPath = process.execPath) {
-  return path.resolve(execPath, '..', '..', '..');
+  return path.posix.resolve(execPath, '..', '..', '..');
 }
 
 function runScript(mode, bundle, extensions) {

@@ -64,7 +64,8 @@ function updater(dir, opts = {}) {
     assert.equal(up.parseRelease(release(), { platform: 'win32', arch: 'x64' }).asset.name, 'Folio-Setup-1.0.2.exe');
     assert.equal(up.parseRelease(release(), { platform: 'linux', arch: 'x64' }).asset, null);
     assert.equal(up.parseRelease(release('1.0.2', { prerelease: true }), { platform: 'darwin', arch: 'arm64' }), null);
-    assert.equal(up.bundlePath('/Applications/Folio.app/Contents/MacOS/Folio'), '/Applications/Folio.app');
+    // The install is exercised with real folders on every platform, so this is the platform's path.
+    assert.equal(up.bundlePath('/Applications/Folio.app/Contents/MacOS/Folio'), path.resolve('/Applications/Folio.app'));
     assert.equal(up.windowsCommand("C:\\Users\\o'neil\\Folio-Setup-1.0.2.exe"),
       "$ErrorActionPreference = 'Stop'; Start-Process -FilePath 'C:\\Users\\o''neil\\Folio-Setup-1.0.2.exe' -ArgumentList '--updated','/S','--force-run' -Verb RunAs");
 
