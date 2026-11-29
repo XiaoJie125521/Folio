@@ -22,6 +22,7 @@ import { toggleSize } from './js/format-toggle.js';
 import { initTooltips } from './js/tooltip.js';
 import { createDialogs } from './js/dialogs.js';
 import { createSettingsUI } from './js/settings-ui.js';
+import { initUpdates } from './js/updates.js';
 import { createAI } from './js/ai.js';
 import { parseBib } from './js/bib.js';
 import { texProgram, texRoot, isStandaloneDocument } from './js/tex-magic.js';
@@ -206,6 +207,7 @@ async function boot() {
   if (info.capture?.enabled) await applyCaptureView();
 
   window.__folio = ctx;
+  void initUpdates();
   if(info.initialFile)await openDocument(info.initialFile,{silent:true});
   for(const target of await api.takeOpenTargets())await openTarget(target);
   api.ready();

@@ -9,6 +9,7 @@ import { eventCombo, formatKeys, platformText } from './keys.js';
 import { CODE_THEMES } from './code-themes.js';
 import {texHealth} from './tex-health.js';
 import { t } from './i18n.js';
+import { bindUpdateRow, updatePending } from './updates.js';
 
 const PROVIDER_PRESETS = {
   deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', models: ['deepseek-flash', 'deepseek-reasoner', 'deepseek-chat'] },
@@ -499,6 +500,10 @@ export function createSettingsUI() {
         <div class="about-item"><span>ChkTeX</span><strong>${info.tools?.chktex ? '可用' : '不可用'}</strong></div>
         <div class="about-item"><span>Git</span><strong>${ctx.state.settings ? '见 Git 面板' : '—'}</strong></div>
       </div>
+      <div class="setting-card update-card" style="margin-top:12px">
+        <div id="updateRow"></div>
+        ${switchRow('general.autoUpdate', '自动检查更新', '启动时和之后每 12 小时到 GitHub 查看一次有没有新版本，有新版本会提醒你，不会自动安装')}
+      </div>
       <div class="setting-card" style="margin-top:12px">
         <div class="setting-row">
           <div class="setting-main"><div class="setting-name">检查 TeX 环境</div><div class="setting-desc">重新探测引擎、宏包管理器、字体与辅助工具</div></div>
@@ -518,7 +523,7 @@ export function createSettingsUI() {
     nav.innerHTML =
       `<div class="settings-nav-label">设置</div>` +
       SECTIONS.map(
-        (s) => `<button class="settings-nav-item ${s.id === currentSection ? 'active' : ''}" data-section="${s.id}" ${s.id === currentSection ? 'aria-current="page"' : ''}>${icon(s.icon)}<span>${s.title}</span></button>`
+        (s) => `<button class="settings-nav-item ${s.id === currentSection ? 'active' : ''}" data-section="${s.id}" ${s.id === currentSection ? 'aria-current="page"' : ''}>${icon(s.icon)}<span>${s.title}</span>${s.id === 'about' && updatePending() ? '<i class="nav-dot" aria-label="有新版本"></i>' : ''}</button>`
       ).join('');
     for (const btn of $$('.settings-nav-item', nav)) {
       btn.addEventListener('click', () => {
@@ -806,6 +811,7 @@ export function createSettingsUI() {
       render();
       toast({ type: 'success', title: '已恢复全部默认设置' });
     });
+    bindUpdateRow(body.querySelector('#updateRow'));
     body.querySelector('#aboutCheck')?.addEventListener('click', () => ctx.app.checkTexEnvironment());
     body.querySelector('#aboutOpen')?.addEventListener('click', () => ctx.dialogs.openAbout());
     body.querySelector('#pkgInstall')?.addEventListener('click', async () => {

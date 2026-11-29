@@ -185,6 +185,15 @@ const api = {
     onStatus: (cb) => on('grammar:status', cb)
   },
 
+  update: {
+    state: () => invoke('update:state'),
+    notice: () => invoke('update:notice'),
+    check: () => invoke('update:check'),
+    download: () => invoke('update:download'),
+    cancel: () => invoke('update:cancel'),
+    install: () => invoke('update:install'),
+    onState: (cb) => on('update:state', cb)
+  },
   word: {
     status: () => invoke('word:status'),
     export: (opts) => invoke('word:export', opts),

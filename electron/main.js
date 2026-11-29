@@ -29,6 +29,7 @@ const { scanVault } = require('./lib/notes');
 const {launchTargets,resolveOpenTarget}=require('./lib/open-target');
 const defaultApps = require('./lib/default-apps');
 const { WordExport } = require('./lib/word-export');
+const { Updater } = require('./lib/updater');
 
 const { registerProtocols } = require('./lib/protocols');
 const pdfAnnotations = require('./lib/pdf-annotations');
@@ -148,6 +149,18 @@ const overleafLive = new OverleafLiveManager({
 
 const compiler = new Compiler({ store, project, tex, history, send, fallbackCacheRoot: USER_DATA });
 const wordExport = new WordExport({ project, compiler, tex, dataDir: USER_DATA });
+const updater = new Updater({
+  version: app.getVersion(),
+  packaged: app.isPackaged,
+  dir: path.join(USER_DATA, 'updates'),
+  store,
+  feed: process.env.FOLIO_UPDATE_FEED || undefined,
+  arch: process.arch === 'x64' && app.runningUnderARM64Translation ? 'arm64' : process.arch,
+  fetch: (url, opts) => net.fetch(url, opts),
+  open: (file) => shell.openPath(file),
+  quit: () => app.quit()
+});
+updater.on('state', (state) => send('update:state', state));
 const { LtexService } = require('./lib/ltex');
 const ltex = new LtexService({ store, userData: USER_DATA });
 ltex.on('diagnostics', (payload) => send('grammar:diagnostics', payload));
@@ -392,6 +405,7 @@ app.whenReady().then(async () => {
   createWindow();
   windowInitialized = true;
   setupMenu();
+  updater.start();
 
   app.on('activate', () => {
     if (!win) createWindow();
@@ -410,6 +424,7 @@ app.on('before-quit', () => {
   try { compiler.stop(); } catch {}
   try { ltex.stop(); } catch {}
   try { killAll(); } catch {}
+  try { updater.stop(); } catch {}
   try {
     if (win && !win.isDestroyed() && !win.isMaximized()) store.set('ui.window', win.getBounds());
   } catch {}
@@ -682,6 +697,12 @@ handle('word:export', async (opts = {}) => {
   return wordExport.export({ output: opts.output }, (stage) => send('word:progress', stage));
 });
 handle('word:installPandoc', async () => wordExport.installPandoc((line) => send('word:progress', line)));
+handle('update:state', async () => updater.snapshot());
+handle('update:notice', async () => updater.takeNotice());
+handle('update:check', async () => updater.check());
+handle('update:download', async () => updater.download());
+handle('update:cancel', async () => updater.cancel());
+handle('update:install', async () => updater.install());
 handle('app:openPath', async (p) => {
   if (!p) return { ok: false, error: '未指定路径' };
   const err = await shell.openPath(p);

@@ -145,6 +145,15 @@ export default async function (helpers) {
   await shot('.capture/export-panel.png');
   await evalJs('document.querySelector(".act-btn[data-panel=files]").click()');
 
+  // Settings → About: the update row (a check is the user's click or the 12-hour timer, never this
+  // test) and the switch for automatic checks, on by default.
+  await evalJs('window.__folio.settingsUI.open("about")');
+  await until('!!document.querySelector("#updateRow [data-update=check]")');
+  assert.match(await evalJs('document.querySelector("#updateRow .setting-desc").textContent'),/当前版本 \d+\.\d+\.\d+/);
+  assert.ok(await evalJs('!!document.querySelector(\'.update-card .switch[data-setting="general.autoUpdate"].on\')'),'automatic checks are on by default');
+  await shot('.capture/settings-update.png');
+  await evalJs('window.__folio.settingsUI.close()');
+
   // An idle window must not loop any animation: the hidden build progress bar once kept
   // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves.
   const endless='document.getAnimations().filter(a=>a.playState==="running"&&a.effect?.getComputedTiming().iterations===Infinity).map(a=>a.animationName||a.constructor.name)';

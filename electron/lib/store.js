@@ -14,7 +14,8 @@ const DEFAULT_SETTINGS = {
     language: 'zh-CN',
     reopenLastProject: false,
     confirmExit: true,
-    recentLimit: 12
+    recentLimit: 12,
+    autoUpdate: true
   },
   appearance: {
     uiStyle: 'claude',
