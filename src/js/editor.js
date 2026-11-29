@@ -16,6 +16,7 @@ import { tableAt, cellOffset, insertColumn, deleteColumn, moveColumn, insertRow,
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.main';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import { ctx } from './ctx.js';
+import { IS_MAC, primaryKey } from './keys.js';
 import { toggleFormat, formatContext } from './format-toggle.js';
 import { debounce, escapeHtml, icon, joinPath, dirName, baseName, relPath, extOf, openMenu, toast } from './util.js';
 import { extractGraphicsConfig, matchGraphicsAtOffset, resolveAssetPath, resolveRelativePath } from './asset-resolver.js';
@@ -1055,7 +1056,8 @@ export class EditorController {
     ]);
 
     this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF, () => ctx.app.openFind(false));
-    this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyH, () => ctx.app.openFind(true));
+    // Replace is ⌥⌘F on a Mac, where ⌘H hides the app.
+    this.editor.addCommand(IS_MAC ? monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyF : monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyH, () => ctx.app.openFind(true));
     this.editor.addAction({ id: 'folio.bold', label: '加粗', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB], run: () => this.wrapSelection('bold') });
     this.editor.addAction({ id: 'folio.italic', label: '斜体', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI], run: () => this.wrapSelection('italic') });
     this.editor.addAction({ id: 'folio.underline', label: '下划线', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyU], run: () => this.wrapSelection('underline') });
@@ -1542,8 +1544,8 @@ export class EditorController {
         this.editor.setPosition({ lineNumber: pos.lineNumber + 1, column: inner.length + (env === 'itemize' || env === 'enumerate' ? 7 : 1) });
       }
     }
-    // Ctrl+Enter → build
-    if (e.keyCode === monaco.KeyCode.Enter && (e.ctrlKey || e.metaKey)) {
+    // Ctrl+Enter (⌘↩ on a Mac) → build
+    if (e.keyCode === monaco.KeyCode.Enter && primaryKey(e)) {
       e.preventDefault();
       ctx.cmd('build.run');
     }
@@ -1592,8 +1594,8 @@ export class EditorController {
       ctx.cmd('synctex.forward', e.target.position?.lineNumber);
       return;
     }
-    // ctrl/cmd + click on ref/cite
-    if ((e.event.ctrlKey || e.event.metaKey) && e.target.position) {
+    // Ctrl+click (⌘-click on a Mac, where ⌃-click is a right click) on a ref/cite
+    if (primaryKey(e.event) && e.target.position) {
       if (this.model.getLanguageId() === 'markdown') {
         if (ctx.vault?.openLinkAt(this.model, e.target.position)) e.event.preventDefault();
         return;

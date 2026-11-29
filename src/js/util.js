@@ -1,4 +1,5 @@
 /** Small DOM / formatting helpers shared by the renderer. */
+import { formatKeys, platformText } from './keys.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -183,7 +184,7 @@ export function toast({ type = 'info', title = '', body = '', timeout = 3800, on
   const layer = document.getElementById('toastLayer');
   if (!layer) return;
   const iconName = type === 'success' ? 'check' : type === 'error' ? 'error' : type === 'warn' ? 'alert' : 'info';
-  const node = el('div', { class: `toast ${type}`, html: `${icon(iconName)}<div><div class="toast-title">${escapeHtml(title)}</div>${body ? `<div class="toast-body">${escapeHtml(body)}</div>` : ''}</div>` });
+  const node = el('div', { class: `toast ${type}`, html: `${icon(iconName)}<div><div class="toast-title">${escapeHtml(platformText(title))}</div>${body ? `<div class="toast-body">${escapeHtml(platformText(body))}</div>` : ''}</div>` });
   layer.appendChild(node);
   const kill = () => {
     node.style.transition = 'opacity .18s ease, transform .18s ease';
@@ -253,7 +254,7 @@ export function openMenu(anchor, items, options = {}) {
       type: 'button',
       disabled: item.disabled
     });
-    btn.innerHTML = `${item.swatch ? `<span class="menu-swatch" style="background:${item.swatch}"></span>` : item.icon ? icon(item.icon) : '<span style="width:15px"></span>'}<span>${escapeHtml(item.label)}</span>${item.checked ? icon('check', 'mi-check') : item.key ? `<span class="mi-key">${escapeHtml(item.key)}</span>` : ''}`;
+    btn.innerHTML = `${item.swatch ? `<span class="menu-swatch" style="background:${item.swatch}"></span>` : item.icon ? icon(item.icon) : '<span style="width:15px"></span>'}<span>${escapeHtml(item.label)}</span>${item.checked ? icon('check', 'mi-check') : item.key ? `<span class="mi-key">${escapeHtml(formatKeys(item.key))}</span>` : ''}`;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (item.disabled) return;

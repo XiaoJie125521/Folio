@@ -106,6 +106,20 @@ export default async function (helpers) {
   await evalJs('window.__folio.preview.updateDocumentStatus("")');
   assert.equal(await evalJs('getComputedStyle(document.querySelector("#pdfDocumentStatus")).display'),'none');
 
+  // Shortcuts are each platform's own: ⌘K opens the palette on a Mac, where ⌃K is left to the
+  // editor, and the palette lists ⇧⌘S there but Ctrl+Shift+S on Windows.
+  const paletteOpen='!!document.querySelector("#paletteLayer.open #paletteInput")';
+  await evalJs('window.__folio.editor.editor.focus()');
+  if(mac){await shortcut('k','KeyK',75,2);assert.equal(await evalJs(paletteOpen),false,'⌃K is not the palette on a Mac');}
+  await shortcut('k','KeyK',75,mac?4:2);
+  assert.ok(await evalJs(paletteOpen),'the primary key + K opens the palette');
+  await evalJs('(()=>{const i=document.getElementById("paletteInput");i.value="全部保存";i.dispatchEvent(new Event("input"));return true})()');
+  await until('document.getElementById("paletteList")?.textContent.includes("全部保存")');
+  assert.ok((await evalJs('document.getElementById("paletteList").textContent')).includes(mac?'⇧⌘S':'Ctrl+Shift+S'),'palette shows this platform\'s keys');
+  await press('Escape','Escape',27);
+  await until('!document.querySelector("#paletteLayer.open")');
+  assert.equal(await evalJs('document.querySelector(".cmdk-keys").textContent'),mac?'⌘K':'CtrlK','search bar hint uses this platform\'s key');
+
   // An idle window must not loop any animation: the hidden build progress bar once kept
   // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves.
   const endless='document.getAnimations().filter(a=>a.playState==="running"&&a.effect?.getComputedTiming().iterations===Infinity).map(a=>a.animationName||a.constructor.name)';

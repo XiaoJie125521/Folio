@@ -5,6 +5,7 @@ import { definedEnvironmentNames } from './js/environment-input.js';
  * Folio renderer entry: boot, layout, documents, build pipeline, panels.
  */
 import { ctx } from './js/ctx.js';
+import { eventCombo, platformCombo } from './js/keys.js';
 import { openOverleaf, openOverleafSettings } from './js/overleaf-ui.js';
 import { playOverleafTransition } from './js/overleaf-transition.js';
 import { enumLabelEdit } from './js/live-math.js';
@@ -584,13 +585,13 @@ function wireFindBar() {
   $('#findReplaceOne').addEventListener('click', replaceCurrent);
   $('#findReplaceAll').addEventListener('click', replaceAllLocal);
   window.addEventListener('keydown', (e) => {
-    const mod = e.ctrlKey || e.metaKey;
-    if (!mod) return;
-    const key = String(e.key || '').toLowerCase();
-    if (key !== 'f' && key !== 'h') return;
+    // Ctrl+F / Ctrl+H on Windows, ⌘F / ⌥⌘F on a Mac (⌘H hides the app there).
+    const combo = eventCombo(e);
+    const replace = combo === platformCombo('Ctrl+H');
+    if (!replace && combo !== platformCombo('Ctrl+F')) return;
     if (document.querySelector('#modalLayer .modal, #paletteLayer .palette')) return;
     e.preventDefault();
-    openFind(key === 'h');
+    openFind(replace);
   });
 }
 

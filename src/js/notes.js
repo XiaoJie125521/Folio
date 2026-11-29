@@ -6,6 +6,7 @@
  *  - the "笔记链接" sidebar panel (backlinks, unlinked mentions, outgoing links, tags)
  */
 import { ctx } from './ctx.js';
+import { IS_MAC } from './keys.js';
 import { monaco } from './editor.js';
 import { renderMarkdown } from './markdown.js';
 import {
@@ -455,7 +456,7 @@ export class NoteVault {
       const parts = splitWikiTarget(m[2]);
       const range = new monaco.Range(position.lineNumber, m.index + 1, position.lineNumber, m.index + m[0].length + 1);
       const path = parts.target ? this.resolve(parts.target, ctx.state.activePath) : ctx.state.activePath;
-      const key = /Mac/i.test(navigator.platform) ? '⌘' : 'Ctrl';
+      const key = IS_MAC ? '⌘' : 'Ctrl';
       if (!path) return { range, contents: [{ value: `**${escapeMd(parts.target)}** 还不存在\n\n${key}+点击新建这篇笔记` }] };
       if (!isMd(path)) return { range, contents: [{ value: `\`${relPath(ctx.state.project.root, path)}\`\n\n${key}+点击打开` }] };
       const text = this.noteText(path) || '';

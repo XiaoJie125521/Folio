@@ -5,6 +5,7 @@
  */
 import appIcon from '../assets/icon.png';
 import { ctx } from './ctx.js';
+import { formatKeys, primaryKey } from './keys.js';
 import { openCodeDialog } from './code-dialog.js';
 import { monaco } from './editor.js';
 import {
@@ -117,7 +118,7 @@ export function createDialogs() {
           root.querySelector('#dlgOk').addEventListener('click', () => finish(input.value.trim() || null));
           root.querySelector('[data-dialog-btn]').addEventListener('click', () => finish(null));
           input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && (!multiline || (e.ctrlKey || e.metaKey))) {
+            if (e.key === 'Enter' && (!multiline || primaryKey(e))) {
               e.preventDefault();
               finish(input.value.trim() || null);
             }
@@ -1342,7 +1343,7 @@ export function createDialogs() {
     const body = `<div class="shortcut-groups">${Array.from(groups)
       .map(
         ([group, items]) => `<div class="shortcut-group"><div class="section-label" style="padding-left:0">${escapeHtml(group)}</div>${items
-          .map((c) => `<div class="shortcut-row"><span>${escapeHtml(c.title)}</span><kbd>${escapeHtml(c.keys.split('/')[0])}</kbd></div>`)
+          .map((c) => `<div class="shortcut-row"><span>${escapeHtml(c.title)}</span><kbd>${escapeHtml(formatKeys(c.keys.split(/\s+\/\s+/)[0]))}</kbd></div>`)
           .join('')}</div>`
       )
       .join('')}
@@ -1357,7 +1358,7 @@ export function createDialogs() {
           ['反向搜索（PDF → 源码）', '双击 PDF 内容'],
           ['正向搜索（源码 → PDF）', '双击行号']
         ]
-          .map(([t, k]) => `<div class="shortcut-row"><span>${t}</span><kbd>${k}</kbd></div>`)
+          .map(([t, k]) => `<div class="shortcut-row"><span>${t}</span><kbd>${escapeHtml(formatKeys(k))}</kbd></div>`)
           .join('')}
       </div></div>`;
     modal({ title: '快捷键一览', iconName: 'keyboard', width: 720, height: 'min(80vh, 700px)', body, foot: dialogButton('关闭') });

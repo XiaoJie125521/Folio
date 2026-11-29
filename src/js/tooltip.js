@@ -1,5 +1,7 @@
 /** App tooltips: replaces native `title` bubbles with a fast, themed tip that shows the shortcut,
  *  and gives icon-only controls an accessible name. */
+import { formatKeys, platformText } from './keys.js';
+
 const SHOW_DELAY = 350;
 const WARM_WINDOW = 400;
 const SHORTCUT = /\s*[（(]((?:Ctrl|Alt|Shift|Esc|Enter|F\d{1,2})[^）)]*)[）)]\s*$/;
@@ -59,14 +61,14 @@ function show(el) {
   tip.className = 'tip';
   tip.setAttribute('role', 'tooltip');
   const span = document.createElement('span');
-  span.textContent = label;
+  span.textContent = platformText(label);
   tip.appendChild(span);
   if (match) {
     const keys = document.createElement('span');
     keys.className = 'tip-keys';
     for (const combo of match[1].split(/\s*\/\s*/)) {
       const kbd = document.createElement('kbd');
-      kbd.textContent = combo;
+      kbd.textContent = formatKeys(combo);
       keys.appendChild(kbd);
     }
     tip.appendChild(keys);
@@ -97,6 +99,12 @@ export function initTooltips() {
   if (!layer) return;
   // Static chrome: adopt up-front so assistive tech has names before the first hover.
   for (const el of document.querySelectorAll('.app [title], .find-bar [title]')) adopt(el);
+  // Key chips written in the page ("Ctrl" "K" in the search bar) read "⌘K" on a Mac.
+  for (const keys of document.querySelectorAll('.cmdk-keys')) {
+    const combo = [...keys.querySelectorAll('kbd')].map((k) => k.textContent).join('+');
+    const shown = formatKeys(combo);
+    if (shown !== combo) keys.replaceChildren(Object.assign(document.createElement('kbd'), { textContent: shown }));
+  }
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
     const el = findAnchor(e.target);

@@ -5,6 +5,7 @@
 import { bindAgentModel, renderAgentModels } from './agent-model-picker.js';
 import { ctx } from './ctx.js';
 import { $, $$, icon, escapeHtml, toast, formatBytes, debounce } from './util.js';
+import { eventCombo, formatKeys, platformText } from './keys.js';
 import { CODE_THEMES } from './code-themes.js';
 import {texHealth} from './tex-health.js';
 import { t } from './i18n.js';
@@ -201,7 +202,7 @@ export function createSettingsUI() {
       </div>
       ${group('SyncTeX 双向定位')}
       <div class="setting-card">
-        ${selectRow('build.forwardTrigger', '正向搜索（源码 → PDF）', '', [['line-dblclick', '双击行号'], ['ctrl-enter', 'Ctrl + Enter'], ['manual', '仅菜单命令']])}
+        ${selectRow('build.forwardTrigger', '正向搜索（源码 → PDF）', '', [['line-dblclick', '双击行号'], ['ctrl-enter', platformText('Ctrl + Enter')], ['manual', '仅菜单命令']])}
         ${selectRow('build.inverseTrigger', '反向搜索（PDF → 源码）', '', [['pdf-dblclick', '双击 PDF 内容'], ['alt-click', 'Alt + 单击'], ['manual', '仅菜单命令']])}
         ${inputRow('build.highlightColor', '定位高亮颜色', 'CSS 颜色值', { mono: true, width: 160 })}
       </div>`;
@@ -425,7 +426,7 @@ export function createSettingsUI() {
             .map(
               (c) => `<div class="keymap-row">
               <span>${escapeHtml(c.title)}</span>
-              <input class="input input-sm input-mono keymap-input" data-cmd-id="${c.id}" value="${escapeHtml(custom[c.id] ?? c.keys ?? '')}" placeholder="点击后按键" />
+              <input class="input input-sm input-mono keymap-input" data-cmd-id="${c.id}" value="${escapeHtml(custom[c.id] ? formatKeys(custom[c.id], { recorded: true }) : formatKeys(c.keys))}" placeholder="点击后按键" />
             </div>`
             )
             .join('')}</div>`
@@ -984,19 +985,16 @@ export function createSettingsUI() {
       input.addEventListener('keydown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const parts = [];
-        if ((e.ctrlKey || e.metaKey)) parts.push('Ctrl');
-        if (e.shiftKey) parts.push('Shift');
-        if (e.altKey) parts.push('Alt');
-        const key = e.key;
-        if (['Control', 'Shift', 'Alt', 'Meta'].includes(key)) return;
-        parts.push(key.length === 1 ? key.toUpperCase() : key);
-        const combo = parts.join('+');
-        input.value = combo;
+        // Stored as pressed on this platform: on a Mac "Ctrl" is ⌘ and "Control" is ⌃.
+        const pressed = eventCombo(e);
+        if (!pressed) return;
+        const combo = pressed.split('+').map((p) => (p.length === 1 ? p.toUpperCase() : p.replace(/^./, (c) => c.toUpperCase()))).join('+');
+        const shown = formatKeys(combo, { recorded: true });
+        input.value = shown;
         const cmdId = input.dataset.cmdId;
         const custom = { ...(ctx.state.settings.keys.custom || {}), [cmdId]: combo };
         ctx.api.settings.set('keys.custom', custom);
-        toast({ type: 'success', title: '快捷键已更新', body: `${cmdId} → ${combo}` });
+        toast({ type: 'success', title: '快捷键已更新', body: `${cmdId} → ${shown}` });
       });
       input.addEventListener('blur', () => {
         if (!input.value) {
@@ -1004,7 +1002,7 @@ export function createSettingsUI() {
           delete custom[input.dataset.cmdId];
           ctx.api.settings.set('keys.custom', custom);
           const cmd = ctx.commands.map.get(input.dataset.cmdId);
-          input.value = cmd?.keys || '';
+          input.value = formatKeys(cmd?.keys);
         }
       });
     }

@@ -4,6 +4,7 @@
  */
 import { setupAgentPanel } from './agent-panel.js';
 import { ctx } from './ctx.js';
+import { primaryKey } from './keys.js';
 import { visibleTree } from './file-visibility.js';
 import { $, $$, el, icon, escapeHtml, joinPath, baseName, relPath, fileIcon, extOf, debounce, formatBytes, timeAgo, timeOfDay, toast, openMenu, openPopover, closeMenu, copyText } from './util.js';
 import { contextPolicy } from './ai-context.js';
@@ -1432,7 +1433,7 @@ export class Sidebar {
     setupAgentPanel(p, ctx.api);
     p.querySelector('#aiSend').addEventListener('click', () => this.aiSend());
     p.querySelector('#aiPrompt').addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') this.aiSend();
+      if (primaryKey(e) && e.key === 'Enter') this.aiSend();
     });
     p.querySelector('#aiOcr').addEventListener('click', () => ctx.cmd('ai.ocr'));
     p.querySelector('#aiCancel').onclick = () => ctx.ai.cancel();

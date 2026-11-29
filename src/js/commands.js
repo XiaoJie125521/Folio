@@ -6,6 +6,7 @@
 import { startPresentation, togglePdfFullscreen } from './presentation.js';
 import { ctx } from './ctx.js';
 import { $, $$, el, icon, escapeHtml, debounce, toast, joinPath, baseName, extOf } from './util.js';
+import { eventCombo as eventToCombo, normalizeCombo, platformCombo, formatKeys } from './keys.js';
 
 export function createCommands() {
   const list = [];
@@ -205,7 +206,7 @@ export function createCommands() {
 
   function matchKey(def, event) {
     if (!def.keys) return false;
-    return def.keys.split('/').some((combo) => normalizeCombo(combo) === eventToCombo(event));
+    return def.keys.split(/\s+\/\s+/).some((combo) => platformCombo(combo) === eventToCombo(event));
   }
 
   function onKeyDown(event) {
@@ -215,6 +216,7 @@ export function createCommands() {
     if (combo === 'ctrl+k' || combo === 'ctrl+shift+p') {
       if (!inInput || target.closest('.monaco-editor')) {
         event.preventDefault();
+        event.stopPropagation();
         openPalette();
       }
       return;
@@ -237,13 +239,13 @@ export function createCommands() {
     // keyboard presets that re-map the primary compile shortcut
     const preset = ctx.state.settings?.keys?.preset || 'vscode';
     const presetBuild = { vscode: 'ctrl+alt+b', winedt: 'f9', texifier: 'f8', vim: 'f5' };
-    if (preset !== 'vscode' && combo === presetBuild[preset]) {
+    if (preset !== 'vscode' && combo === platformCombo(presetBuild[preset])) {
       event.preventDefault();
       run('build.run');
       return;
     }
     for (const [keys, id] of KEYMAP) {
-      if (keys !== combo) continue;
+      if (platformCombo(keys) !== combo) continue;
       if (combo === 'ctrl+k') continue;
       const [cmdId, arg] = id.split(':');
       if (cmdId === 'palette.open' || cmdId === 'palette.close') continue;
@@ -254,28 +256,13 @@ export function createCommands() {
     }
   }
 
-  function eventToCombo(e) {
-    const parts = [];
-    if ((e.ctrlKey || e.metaKey)) parts.push('ctrl');
-    if (e.shiftKey) parts.push('shift');
-    if (e.altKey) parts.push('alt');
-    let key = e.key.toLowerCase();
-    if (key === ' ') key = 'space';
-    if (key === '=' && e.shiftKey) key = '+';
-    if (['control', 'shift', 'alt', 'meta'].includes(key)) return '';
-    parts.push(key);
-    return parts.join('+');
-  }
-  function normalizeCombo(combo) {
-    return combo
-      .toLowerCase()
-      .split('+')
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .join('+');
-  }
-
   window.addEventListener('keydown', onKeyDown);
+  // The palette key is taken before the editor sees it: Monaco reads Ctrl+K (⌘K) as the start
+  // of a chord and would swallow it, so the palette never opened from the source.
+  window.addEventListener('keydown', (event) => {
+    const combo = eventToCombo(event);
+    if (combo === 'ctrl+k' || combo === 'ctrl+shift+p') onKeyDown(event);
+  }, true);
 
   /* ---------------------------------------------------------------- palette */
   const paletteLayer = () => document.getElementById('paletteLayer');
@@ -342,7 +329,7 @@ export function createCommands() {
       .slice(0, 40)
       .map((c) => ({
         title: c.title,
-        sub: c.group + (c.keys ? ` · ${c.keys}` : ''),
+        sub: c.group + (c.keys ? ` · ${formatKeys(c.keys)}` : ''),
         icon: c.icon || 'command',
         action: () => run(c.id)
       }));
