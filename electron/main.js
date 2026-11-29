@@ -27,6 +27,7 @@ const { GitService, findGit } = require('./lib/git');
 const { searchProject, replaceProject } = require('./lib/search');
 const { scanVault } = require('./lib/notes');
 const {launchTargets,resolveOpenTarget}=require('./lib/open-target');
+const defaultApps = require('./lib/default-apps');
 
 const { registerProtocols } = require('./lib/protocols');
 const pdfAnnotations = require('./lib/pdf-annotations');
@@ -671,6 +672,8 @@ handle('app:openExternal', async (url) => {
   return { ok: true };
 });
 handle('app:showItemInFolder', async (p) => { if (p) shell.showItemInFolder(p); return { ok: true }; });
+handle('app:defaultApps', async () => defaultApps.status());
+handle('app:makeDefaultApp', async () => defaultApps.makeDefault({ packaged: app.isPackaged, openSettings: (url) => shell.openExternal(url) }));
 handle('app:openPath', async (p) => {
   if (!p) return { ok: false, error: '未指定路径' };
   const err = await shell.openPath(p);

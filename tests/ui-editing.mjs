@@ -120,6 +120,21 @@ export default async function (helpers) {
   await until('!document.querySelector("#paletteLayer.open")');
   assert.equal(await evalJs('document.querySelector(".cmdk-keys").textContent'),mac?'⌘K':'CtrlK','search bar hint uses this platform\'s key');
 
+  // Default app: Windows opens its Default apps page. A Mac has no such page, so the row reads
+  // which app opens each type now and sets Folio itself (never the development Electron.app).
+  await evalJs('window.__folio.settingsUI.open("files")');
+  await until('!!document.getElementById("openDefaultApps")');
+  if(mac){
+    await until('!!document.getElementById("defaultAppsState")?.textContent');
+    assert.equal(await evalJs('document.getElementById("openDefaultApps").textContent.trim()'),'设为默认');
+    assert.match(await evalJs('document.getElementById("defaultAppsState").textContent'),/\.tex .*打开/,'the row says which app opens .tex now');
+    await evalJs('document.getElementById("openDefaultApps").click()');
+    await until('[...document.querySelectorAll(".toast")].some(t=>t.textContent.includes("开发版不能设为默认应用"))');
+  } else {
+    assert.equal(await evalJs('document.getElementById("openDefaultApps").textContent.trim()'),'打开系统设置');
+  }
+  await evalJs('window.__folio.settingsUI.close()');
+
   // An idle window must not loop any animation: the hidden build progress bar once kept
   // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves.
   const endless='document.getAnimations().filter(a=>a.playState==="running"&&a.effect?.getComputedTiming().iterations===Infinity).map(a=>a.animationName||a.constructor.name)';

@@ -1735,5 +1735,18 @@
 "Apple 是玻璃高光与跟随指针的光，Gemini 是流动的渐变光，Claude 是暖光与纸纹；编译时 PDF 四周会亮起对应的光。": "Apple: glass highlights and a light that follows the pointer. Gemini: flowing gradient light. Claude: warm light and paper grain. While compiling, the PDF lights up in the same style.",
 "完整": "Full",
 "柔和（无动画）": "Soft (no animation)",
-"关闭特效": "Off"
+"关闭特效": "Off",
+"在 Finder 里双击 .tex / .ltx / .sty / .cls / .bib / .md 时用 Folio 打开": "Open .tex / .ltx / .sty / .cls / .bib / .md in Folio when you double-click them in Finder",
+"设为默认": "Make default",
+"已是默认": "Already default",
+"{0} 当前用 {1} 打开": "{0} open in {1}",
+"{0} 暂无默认应用": "{0} have no default app",
+"要改回其他应用：在 Finder 里选中文件，显示简介 → 打开方式 → 全部更改": "To switch back, select a file in Finder, then Get Info → Open with → Change All",
+"已设为默认": "Folio is now the default",
+"在 Finder 里双击这些文件会用 Folio 打开": "Double-clicking these files in Finder opens them in Folio",
+"没能设为默认": "Couldn't make Folio the default",
+"开发版不能设为默认应用，请用安装后的 Folio": "A development build can't be the default app. Use the installed Folio.",
+"此系统请在文件管理器里设置默认应用": "On this system, set the default app in your file manager",
+"{0} 没有改成 Folio": "{0} still open in another app",
+"无法读取默认应用": "Couldn't read the default apps"
 }

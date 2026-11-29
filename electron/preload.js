@@ -107,6 +107,8 @@ const api = {
   openExternal: (url) => invoke('app:openExternal', url),
   openPath: (p) => invoke('app:openPath', p),
   showItemInFolder: (p) => invoke('app:showItemInFolder', p),
+  defaultApps: () => invoke('app:defaultApps'),
+  makeDefaultApp: () => invoke('app:makeDefaultApp'),
 
   window: {
     minimize: () => invoke('window:minimize'),

@@ -459,8 +459,12 @@ export function createSettingsUI() {
       ${group('系统文件关联')}
       <div class="setting-card">
         <div class="setting-row">
-          <div class="setting-main"><div class="setting-name">默认打开方式</div><div class="setting-desc">将 .tex / .sty / .cls / .bib / .md 关联到 Folio（Windows 设置 → 默认应用）</div></div>
-          <div class="setting-control"><button class="btn btn-sm" id="openDefaultApps">${icon('external')}打开系统设置</button></div>
+          <div class="setting-main"><div class="setting-name">默认打开方式</div>${document.documentElement.dataset.platform === 'darwin'
+            ? '<div class="setting-desc">在 Finder 里双击 .tex / .ltx / .sty / .cls / .bib / .md 时用 Folio 打开</div><div class="setting-desc" id="defaultAppsState"></div>'
+            : '<div class="setting-desc">将 .tex / .sty / .cls / .bib / .md 关联到 Folio（Windows 设置 → 默认应用）</div>'}</div>
+          <div class="setting-control">${document.documentElement.dataset.platform === 'darwin'
+            ? '<button class="btn btn-sm" id="openDefaultApps">设为默认</button>'
+            : `<button class="btn btn-sm" id="openDefaultApps">${icon('external')}打开系统设置</button>`}</div>
         </div>
         <div class="setting-row">
           <div class="setting-main"><div class="setting-name">启动时恢复上次项目</div><div class="setting-desc">关闭时打开应用会显示欢迎页；开启后自动载入最近的文件夹</div></div>
@@ -785,9 +789,9 @@ export function createSettingsUI() {
     if (currentSection === 'keys') initKeyCapture(body);
     body.querySelector('#openHistoryDir')?.addEventListener('click', async () => {
       const info = await ctx.api.info();
-      ctx.api.showItemInFolder(info.userData + '\\history');
+      ctx.api.showItemInFolder(info.userData + (info.platform === 'win32' ? '\\' : '/') + 'history');
     });
-    body.querySelector('#openDefaultApps')?.addEventListener('click', () => ctx.api.openExternal('ms-settings:defaultapps'));
+    initDefaultApps(body);
     body.querySelector('#resetSection')?.addEventListener('click', async () => {
       const ok = await ctx.dialogs.confirm({ title: '恢复默认', message: '重置当前分类的所有设置项？', confirmText: '重置', danger: true });
       if (!ok) return;
@@ -1006,6 +1010,36 @@ export function createSettingsUI() {
         }
       });
     }
+  }
+
+  /** Windows opens its Default apps page. A Mac has no such page, so Folio sets itself as the
+   *  default through the system and lists the types another app still opens. */
+  function initDefaultApps(body) {
+    const button = body.querySelector('#openDefaultApps');
+    if (!button) return;
+    const state = body.querySelector('#defaultAppsState');
+    const show = (types) => {
+      if (!state || !types?.length) return;
+      const others = types.filter((t) => !t.self);
+      button.disabled = !others.length;
+      button.textContent = others.length ? '设为默认' : '已是默认';
+      const byApp = new Map();
+      for (const t of others) byApp.set(t.app, [...(byApp.get(t.app) || []), '.' + t.ext]);
+      const lines = others.length
+        ? [...byApp].map(([app, exts]) => (app ? `${exts.join(' ')} 当前用 ${app} 打开` : `${exts.join(' ')} 暂无默认应用`))
+        : ['要改回其他应用：在 Finder 里选中文件，显示简介 → 打开方式 → 全部更改'];
+      state.replaceChildren(...lines.flatMap((line, i) => [...(i ? [' · '] : []), Object.assign(document.createElement('span'), { textContent: line })]));
+    };
+    if (state) ctx.api.defaultApps?.().then((r) => r?.ok && show(r.types)).catch(() => {});
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      const r = await ctx.api.makeDefaultApp();
+      button.disabled = false;
+      if (r?.opened) return;
+      if (r?.types) show(r.types);
+      if (r?.ok) toast({ type: 'success', title: '已设为默认', body: '在 Finder 里双击这些文件会用 Folio 打开' });
+      else toast({ type: 'error', title: '没能设为默认', body: r?.error || '' });
+    });
   }
 
   function open(section) {
