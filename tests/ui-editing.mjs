@@ -155,11 +155,13 @@ export default async function (helpers) {
   await evalJs('window.__folio.settingsUI.close()');
 
   // An idle window must not loop any animation: the hidden build progress bar once kept
-  // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves.
+  // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves,
+  // unless the system asks for reduced motion (Windows CI does), when nothing animates at all.
+  const reducedMotion=await evalJs('matchMedia("(prefers-reduced-motion: reduce)").matches');
   const endless='document.getAnimations().filter(a=>a.playState==="running"&&a.effect?.getComputedTiming().iterations===Infinity).map(a=>a.animationName||a.constructor.name)';
   assert.deepEqual(await evalJs(endless),[],'no endless animation while idle');
   await evalJs('window.__folio.preview.setBusy(true)');
-  assert.deepEqual(await evalJs(endless),['progress-slide'],'build progress bar moves while busy');
+  assert.deepEqual(await evalJs(endless),reducedMotion?[]:['progress-slide'],`build progress bar moves while busy (reduced motion: ${reducedMotion})`);
   await evalJs('window.__folio.preview.setBusy(false)');
   assert.deepEqual(await evalJs(endless),[],'progress bar stops when the build ends');
   await features(helpers);
