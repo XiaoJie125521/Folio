@@ -105,6 +105,15 @@ export default async function (helpers) {
   await shot('.capture/editing-narrow-footer.png');
   await evalJs('window.__folio.preview.updateDocumentStatus("")');
   assert.equal(await evalJs('getComputedStyle(document.querySelector("#pdfDocumentStatus")).display'),'none');
+
+  // An idle window must not loop any animation: the hidden build progress bar once kept
+  // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves.
+  const endless='document.getAnimations().filter(a=>a.playState==="running"&&a.effect?.getComputedTiming().iterations===Infinity).map(a=>a.animationName||a.constructor.name)';
+  assert.deepEqual(await evalJs(endless),[],'no endless animation while idle');
+  await evalJs('window.__folio.preview.setBusy(true)');
+  assert.deepEqual(await evalJs(endless),['progress-slide'],'build progress bar moves while busy');
+  await evalJs('window.__folio.preview.setBusy(false)');
+  assert.deepEqual(await evalJs(endless),[],'progress bar stops when the build ends');
   await features(helpers);
   console.log('PASS environment completion/Enter undo and redo, Enter-only closing, pending undo, custom definitions/suggestions, existing end, footer PDF timestamp and removed status controls');
 }
