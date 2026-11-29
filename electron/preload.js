@@ -185,6 +185,12 @@ const api = {
     onStatus: (cb) => on('grammar:status', cb)
   },
 
+  word: {
+    status: () => invoke('word:status'),
+    export: (opts) => invoke('word:export', opts),
+    installPandoc: () => invoke('word:installPandoc'),
+    onProgress: (cb) => on('word:progress', cb)
+  },
   build: {
     run: (opts) => invoke('build:run', opts),
     stop: () => invoke('build:stop'),

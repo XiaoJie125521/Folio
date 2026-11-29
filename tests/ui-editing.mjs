@@ -135,6 +135,16 @@ export default async function (helpers) {
   }
   await evalJs('window.__folio.settingsUI.close()');
 
+  // Word export is its own sidebar panel: a card saying what the export will use, with one button.
+  await evalJs('document.querySelector(".act-btn[data-panel=export]").click()');
+  await until('!!document.querySelector(".export-card .export-go")');
+  const exportCard=await evalJs('({title:document.querySelector(".export-card-title").textContent,facts:document.querySelectorAll(".export-fact").length,sub:document.querySelector(".export-card-sub").textContent})');
+  assert.equal(exportCard.title,'Word 文档');
+  assert.equal(exportCard.facts,3,'equations, build and pandoc');
+  assert.match(exportCard.sub,/\.docx$/,'names the Word file it will write');
+  await shot('.capture/export-panel.png');
+  await evalJs('document.querySelector(".act-btn[data-panel=files]").click()');
+
   // An idle window must not loop any animation: the hidden build progress bar once kept
   // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves.
   const endless='document.getAnimations().filter(a=>a.playState==="running"&&a.effect?.getComputedTiming().iterations===Infinity).map(a=>a.animationName||a.constructor.name)';

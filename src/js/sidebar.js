@@ -12,6 +12,7 @@ import {renderMarkdown} from './markdown.js';
 import { buildStructureIndex, readStructureDocuments, sameSource } from './structure-index.js';
 import { SORT_MODES, treeLabel, sortTreeNodes } from './tree-order.js';
 import { todosIn } from './project-outline.js';
+import { renderExportPanel } from './export-panel.js';
 
 const PANEL_META = {
   files: { title: '文件', en: 'FILES', icon: 'files' },
@@ -20,6 +21,7 @@ const PANEL_META = {
   labels: { title: '标签与引用', en: 'LABELS', icon: 'tags' },
   notes: { title: '笔记链接', en: 'LINKS', icon: 'link' },
   search: { title: '全局查找', en: 'SEARCH', icon: 'search' },
+  export: { title: '导出', en: 'EXPORT', icon: 'export' },
   history: { title: '本地历史', en: 'HISTORY', icon: 'history' },
   git: { title: 'Git', en: 'VERSION CONTROL', icon: 'git' },
   ai: { title: 'AI 助手', en: 'ASSISTANT', icon: 'sparkles' }
@@ -175,6 +177,9 @@ export class Sidebar {
       case 'search':
         mk('refresh', '重新搜索', () => this.runSearch());
         break;
+      case 'export':
+        mk('refresh', '重新检测', () => renderExportPanel(this.panels.export));
+        break;
     }
   }
 
@@ -202,6 +207,9 @@ export class Sidebar {
         break;
       case 'search':
         this.renderSearch();
+        break;
+      case 'export':
+        await renderExportPanel(this.panels.export);
         break;
       case 'history':
         await this.refreshHistory();

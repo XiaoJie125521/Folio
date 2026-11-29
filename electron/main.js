@@ -28,6 +28,7 @@ const { searchProject, replaceProject } = require('./lib/search');
 const { scanVault } = require('./lib/notes');
 const {launchTargets,resolveOpenTarget}=require('./lib/open-target');
 const defaultApps = require('./lib/default-apps');
+const { WordExport } = require('./lib/word-export');
 
 const { registerProtocols } = require('./lib/protocols');
 const pdfAnnotations = require('./lib/pdf-annotations');
@@ -146,6 +147,7 @@ const overleafLive = new OverleafLiveManager({
 });
 
 const compiler = new Compiler({ store, project, tex, history, send, fallbackCacheRoot: USER_DATA });
+const wordExport = new WordExport({ project, compiler, tex, dataDir: USER_DATA });
 const { LtexService } = require('./lib/ltex');
 const ltex = new LtexService({ store, userData: USER_DATA });
 ltex.on('diagnostics', (payload) => send('grammar:diagnostics', payload));
@@ -674,6 +676,12 @@ handle('app:openExternal', async (url) => {
 handle('app:showItemInFolder', async (p) => { if (p) shell.showItemInFolder(p); return { ok: true }; });
 handle('app:defaultApps', async () => defaultApps.status());
 handle('app:makeDefaultApp', async () => defaultApps.makeDefault({ packaged: app.isPackaged, openSettings: (url) => shell.openExternal(url) }));
+handle('word:status', async () => wordExport.status());
+handle('word:export', async (opts = {}) => {
+  if (!opts.output) return { ok: false, error: '没有选择保存位置' };
+  return wordExport.export({ output: opts.output }, (stage) => send('word:progress', stage));
+});
+handle('word:installPandoc', async () => wordExport.installPandoc((line) => send('word:progress', line)));
 handle('app:openPath', async (p) => {
   if (!p) return { ok: false, error: '未指定路径' };
   const err = await shell.openPath(p);
