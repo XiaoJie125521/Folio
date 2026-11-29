@@ -1,6 +1,6 @@
 # Folio 用户指南
 
-> 适用于 Folio 1.0.1（Windows 与 macOS）。快捷键按 Windows 写法列出；在 macOS 上 Ctrl 换成 ⌘、Alt 换成 ⌥，界面里直接显示 Mac 符号。有几项按 Mac 习惯另设：替换 ⌥⌘F、整理源稿 ⌥⇧F、跳转到行 ⌃G。本指南按「第一次打开 → 日常写作 → 进阶配置」的顺序组织。
+> 适用于 Folio 1.0.2（Windows 与 macOS）。快捷键按 Windows 写法列出；在 macOS 上 Ctrl 换成 ⌘、Alt 换成 ⌥，界面里直接显示 Mac 符号。有几项按 Mac 习惯另设：替换 ⌥⌘F、整理源稿 ⌥⇧F、跳转到行 ⌃G。本指南按「第一次打开 → 日常写作 → 进阶配置」的顺序组织。
 
 ---
 

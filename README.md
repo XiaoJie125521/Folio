@@ -1,6 +1,6 @@
 # Folio
 
-Folio 是一个在本机运行的写作工作台：写 LaTeX 论文、记 Markdown 笔记、读 PDF 文献，都在同一个窗口里完成。当前版本 1.0.1，支持 macOS 和 Windows。
+Folio 是一个在本机运行的写作工作台：写 LaTeX 论文、记 Markdown 笔记、读 PDF 文献，都在同一个窗口里完成。当前版本 1.0.2，支持 macOS 和 Windows。
 
 ## 项目介绍
 
@@ -71,7 +71,7 @@ npm run app:mac
 
 ### Windows
 
-运行安装包 `Folio-Setup-1.0.1.exe`：
+运行安装包 `Folio-Setup-1.0.2.exe`：
 
 - 安装包没有签名，SmartScreen 会提示「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」。
 - 程序装在 Program Files，为所有用户安装，会请求管理员权限。
