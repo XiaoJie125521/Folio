@@ -1,6 +1,6 @@
 {
   "name": "folio",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Folio, a local-first workspace for writing LaTeX papers and Markdown notes and reading PDFs",
   "main": "electron/main.js",
   "author": "Folio",
