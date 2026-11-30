@@ -37,7 +37,7 @@ function closeModal() {
   activeModal = null;
 }
 
-function modal({ title = '', subtitle = '', iconName = '', width = 560, height = '', body = '', foot = '', className = '', onMount, onClose, dismissable = true }) {
+export function modal({ title = '', subtitle = '', iconName = '', width = 560, height = '', body = '', foot = '', className = '', onMount, onClose, dismissable = true }) {
   const layer = $('#modalLayer');
   if (!layer) return null;
   closeModal();
@@ -86,7 +86,7 @@ function modal({ title = '', subtitle = '', iconName = '', width = 560, height =
   return { root, close, layer };
 }
 
-function dialogButton(label, kind = '') {
+export function dialogButton(label, kind = '') {
   return `<button class="btn ${kind}" data-dialog-btn>${label}</button>`;
 }
 
@@ -169,9 +169,8 @@ export function createDialogs() {
       subtitle,
       width: 780,
       body: `<pre class="code-block">${escapeHtml(text || '')}</pre>`,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><button class="btn btn-sm" id="copyText">${icon('copy')}复制</button>`,
+      foot: `<span class="spacer"></span><button class="btn btn-sm" id="copyText">${icon('copy')}复制</button>`,
       onMount: ({ root, close }) => {
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         root.querySelector('#copyText').addEventListener('click', async () => {
           await copyText(text);
           toast({ type: 'success', title: '已复制到剪贴板' });
@@ -190,7 +189,7 @@ export function createDialogs() {
       height: 'min(78vh, 760px)',
       className: 'diff-modal',
       body: `<div class="diff-editor-host" style="height:100%;min-height:420px"></div>`,
-      foot: `${dialogButton('关闭')}${extraFoot}<span class="spacer"></span>${onRestore ? `<button class="btn btn-sm" id="dlgRestore">${icon('history')}恢复此版本</button>` : ''}<button class="btn btn-sm btn-primary" id="dlgCopyRight">${icon('copy')}复制${escapeHtml(rightLabel)}</button>`,
+      foot: `${extraFoot}<span class="spacer"></span>${onRestore ? `<button class="btn btn-sm" id="dlgRestore">${icon('history')}恢复此版本</button>` : ''}<button class="btn btn-sm btn-primary" id="dlgCopyRight">${icon('copy')}复制${escapeHtml(rightLabel)}</button>`,
       onMount: ({ root, close }) => {
         const host = root.querySelector('.diff-editor-host');
         const leftModel = monaco.editor.createModel(left, 'latex');
@@ -255,7 +254,6 @@ export function createDialogs() {
         });
         const head = root.querySelector('.modal-head');
         head.insertAdjacentHTML('beforeend', `<div class="diff-labels"><span class="chip">${escapeHtml(leftLabel)}</span><span class="chip accent">${escapeHtml(rightLabel)}</span></div>`);
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         root.querySelector('#dlgCopyRight').addEventListener('click', async () => {
           await copyText(right);
           toast({ type: 'success', title: '已复制' });
@@ -302,7 +300,7 @@ export function createDialogs() {
       width: 1060,
       height: 'min(84vh, 760px)',
       body,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span>${!ctx.state.activePath ? '<span class="field-hint">打开文档后可插入模板内容</span>' : ''}<button class="btn btn-sm" id="tplInsert" ${!ctx.state.activePath ? 'disabled' : ''}>${icon('code')}插入到当前文件</button><button class="btn btn-primary btn-sm" id="tplCreate">${icon('folder')}创建项目…</button>`,
+      foot: `<span class="spacer"></span>${!ctx.state.activePath ? '<span class="field-hint">打开文档后可插入模板内容</span>' : ''}<button class="btn btn-sm" id="tplInsert" ${!ctx.state.activePath ? 'disabled' : ''}>${icon('code')}插入到当前文件</button><button class="btn btn-primary btn-sm" id="tplCreate">${icon('folder')}创建项目…</button>`,
       onMount: ({ root, close }) => {
         const renderDetail = () => {
           const d = root.querySelector('#tplDetail');
@@ -324,7 +322,6 @@ export function createDialogs() {
           });
         }
         renderDetail();
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         root.querySelector('#tplCreate').addEventListener('click', async () => {
           close();
           await createFromTemplate(selected);
@@ -844,7 +841,7 @@ export function createDialogs() {
       width: 760,
       height: 'min(70vh, 620px)',
       body,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><span class="field-hint">提示：符号会插入到当前光标位置或替换选区</span>`,
+      foot: `<span class="field-hint">提示：符号会插入到当前光标位置或替换选区</span>`,
       onMount: ({ root, close }) => {
         const content = root.querySelector('#symbolContent');
         const readout = root.querySelector('#symbolReadout');
@@ -889,7 +886,6 @@ export function createDialogs() {
           });
         }
         render(active);
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
       }
     });
   }
@@ -955,11 +951,7 @@ export function createDialogs() {
       toast({ type: 'warn', title: '请先打开文档' });
       return;
     }
-    if (ctx.editor.getSelectionText()) {
-      ctx.editor.insertText(tex);
-      return;
-    }
-    ctx.editor.insertText(tex);
+    ctx.editor.insertSnippet(tex);
   }
 
   function openEnvironmentPicker() {
@@ -981,7 +973,7 @@ export function createDialogs() {
       title: '插入环境',
       body,
       width: 620,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><span class="field-hint">自动补全 \\begin 与 \\end，光标置于环境内部</span>`,
+      foot: `<span class="field-hint">自动补全 \\begin 与 \\end，光标置于环境内部</span>`,
       onMount: ({ root, close }) => {
         const content = root.querySelector('#envContent');
         const render = (kind) => {
@@ -1002,7 +994,6 @@ export function createDialogs() {
           });
         }
         render('math');
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
       }
     });
   }
@@ -1048,7 +1039,7 @@ export function createDialogs() {
       width: 760,
       height: 'min(76vh, 660px)',
       body,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><button class="btn btn-primary btn-sm" id="fontApply">${icon('check')}应用到导言区</button>`,
+      foot: `<span class="spacer"></span><button class="btn btn-primary btn-sm" id="fontApply">${icon('check')}应用到导言区</button>`,
       onMount: ({ root, close }) => {
         let chosen = current[tab] || '';
         const list = root.querySelector('#fontList');
@@ -1098,7 +1089,6 @@ export function createDialogs() {
           ctx.state.fonts = fonts;
           render();
         });
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         root.querySelector('#fontApply').addEventListener('click', () => {
           if (!chosen) return;
           close();
@@ -1135,7 +1125,7 @@ export function createDialogs() {
       width: 980,
       height: 'min(82vh, 720px)',
       body,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><button class="btn btn-sm" id="bibOpenSource">${icon('code')}在编辑器中打开 .bib</button><button class="btn btn-primary btn-sm" id="bibSave">${icon('check')}保存修改</button>`,
+      foot: `<span class="spacer"></span><button class="btn btn-sm" id="bibOpenSource">${icon('code')}在编辑器中打开 .bib</button><button class="btn btn-primary btn-sm" id="bibSave">${icon('check')}保存修改</button>`,
       onMount: ({ root, close }) => {
         let current = null;
         const editor = root.querySelector('#bibEditor');
@@ -1168,7 +1158,6 @@ export function createDialogs() {
             show(entries[Number(card.dataset.i)]);
           });
         }
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         root.querySelector('#bibSave').addEventListener('click', async () => {
           if (!entries.length) return;
           const bibFiles = ctx.state.assets.bib || [];
@@ -1209,10 +1198,9 @@ export function createDialogs() {
       iconName: 'download',
       width: 680,
       body,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><button class="btn btn-sm" id="doiCopy">${icon('copy')}复制</button><button class="btn btn-primary btn-sm" id="doiInsert">${icon('check')}追加到 .bib</button>`,
+      foot: `<span class="spacer"></span><button class="btn btn-sm" id="doiCopy">${icon('copy')}复制</button><button class="btn btn-primary btn-sm" id="doiInsert">${icon('check')}追加到 .bib</button>`,
       onMount: ({ root, close }) => {
         let bibtex = '';
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         root.querySelector('#doiFetch').addEventListener('click', async () => {
           const id = root.querySelector('#doiInput').value.trim();
           if (!id) return;
@@ -1267,9 +1255,8 @@ export function createDialogs() {
       width: 900,
       height: 'min(82vh, 720px)',
       body,
-      foot: `${dialogButton('关闭')}<span class="spacer"></span><span class="field-hint">转换保留标题、列表、强调、代码块与链接</span>`,
+      foot: `<span class="field-hint">转换保留标题、列表、强调、代码块与链接</span>`,
       onMount: ({ root, close }) => {
-        root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         if (isMd) {
           root.querySelector('#mdCopyLatex').addEventListener('click', async () => {
             await copyText(mdToLatex(text));
@@ -1327,8 +1314,7 @@ export function createDialogs() {
     modal({
       title: '关于 Folio',
       width: 640,
-      body,
-      foot: dialogButton('关闭')
+      body
     });
   }
 
@@ -1361,7 +1347,7 @@ export function createDialogs() {
           .map(([t, k]) => `<div class="shortcut-row"><span>${t}</span><kbd>${escapeHtml(formatKeys(k))}</kbd></div>`)
           .join('')}
       </div></div>`;
-    modal({ title: '快捷键一览', iconName: 'keyboard', width: 720, height: 'min(80vh, 700px)', body, foot: dialogButton('关闭') });
+    modal({ title: '快捷键一览', iconName: 'keyboard', width: 720, height: 'min(80vh, 700px)', body });
   }
 
   /* ------------------------------------------------------------------- misc */

@@ -321,11 +321,20 @@ class Compiler {
     await fsp.mkdir(previewDir, { recursive: true });
     const jobname = this.jobnameFor(rootFile);
     const relRoot = path.relative(this.root, rootFile) || path.basename(rootFile);
+    // A light build is one engine pass on top of the last full build: no reruns, no BibTeX or
+    // Biber, numbers and the bibliography from the .aux and .bbl already in the cache. Without
+    // that .aux, or with a project latexmkrc (its rules are the project's to run), it is a full build.
+    const light = !!options.light && !projectRc && fs.existsSync(path.join(cache, jobname + '.aux'));
+    const draft = light && !!options.draft;
     // TeX must run from the directory that contains the root document so that
     // \input{sections/...}, \includegraphics{figures/...} and relative .bib
     // paths resolve exactly as they do on the command line. This also makes
     // projects whose main.tex lives in a subdirectory (samples/demo) work.
-    const docArg = path.basename(rootFile);
+    // Draft images: graphicx draws each image as a framed box of its size, so layout stays put.
+    const inputName = path.basename(rootFile);
+    const docArg = draft
+      ? `\\PassOptionsToPackage{draft}{graphicx}\\input{${/\s/.test(inputName) ? `"${inputName}"` : inputName}}`
+      : inputName;
     const runCwd = rootDir;
     let pdfPath = path.join(cache, jobname + '.pdf');
     const started = Date.now();
@@ -333,8 +342,9 @@ class Compiler {
     this.running = true;
     this.startedAt = started;
 
-    send('build:status', { state: 'running', engine, engineSource: magicEngine ? 'magic' : 'settings', rootFile, jobname, pass: 0 });
-    send('build:log', { chunk: `\n€ Folio 编译开始 · ${engine}${magicEngine ? '（文档 % !TeX program 指定）' : ''} · ${path.basename(rootFile)}\n`, reset: true });
+    send('build:status', { state: 'running', engine, engineSource: magicEngine ? 'magic' : 'settings', rootFile, jobname, pass: 0, light, draft });
+    send('build:log', { chunk: `\n€ Folio ${light ? '轻量编译' : '编译'}开始 · ${engine}${magicEngine ? '（文档 % !TeX program 指定）' : ''} · ${path.basename(rootFile)}${draft ? ' · 草稿图片' : ''}\n`, reset: true });
+    if (options.light && !light) send('build:log', { chunk: projectRc ? '项目有 latexmkrc，按项目规则完整编译\n' : '还没有完整编译的结果，这次先完整编译\n' });
 
     const env = codeEnvironment(this.store, this.tex.env || {});
     if (this.store.get('build.autoInstallMissing', 'ask') === 'auto') env.MIKTEX_AUTOINSTALL = '1';
@@ -390,7 +400,7 @@ class Compiler {
     };
 
     try {
-      if (actualRecipe === 'latexmk') {
+      if (actualRecipe === 'latexmk' && !light) {
         if (!latexmk) throw Error('未找到 latexmk，请安装或在设置中选择固定 LaTeX 引擎');
         const args = [
           engine === 'pdflatex' ? '-pdf' : engine === 'lualatex' ? '-lualatex' : '-xelatex',
@@ -408,19 +418,20 @@ class Compiler {
           '-interaction=nonstopmode',
           '-file-line-error',
           `-output-directory=${cache}`,
+          ...(draft ? [`-jobname=${jobname}`] : []),
           docArg
         ].concat(extra);
         const sourceText = await fsp.readFile(rootFile, 'utf8').catch(() => '');
         const needsRerun = /\\(ref|eqref|pageref|autoref|cref|Cref|cite[a-zA-Z]*|tableofcontents|listoffigures|listoftables|bibliography|addbibresource|printbibliography|footnote)\b/.test(sourceText);
-        const runs = needsRerun ? Math.min(maxRuns, 3) : 2;
+        const runs = light ? 1 : needsRerun ? Math.min(maxRuns, 3) : 2;
         for (let pass = 1; pass <= runs; pass++) {
-          send('build:status', { state: 'running', engine: engineName, rootFile, jobname, pass, total: runs, runs });
-          send('build:log', { chunk: `\n— 第 ${pass}/${runs} 遍（${engineName}）—\n` });
+          send('build:status', { state: 'running', engine: engineName, rootFile, jobname, pass, total: runs, runs, light, draft });
+          send('build:log', { chunk: light ? `\n— 轻量编译：单遍（${engineName}），编号与文献沿用上次完整编译 —\n` : `\n— 第 ${pass}/${runs} 遍（${engineName}）—\n` });
           const passResult = await exec(exe, baseArgs, runCwd, `pass${pass}`);
           if (/putenv\(\s*TEXMF_OUTPUT_DIRECTORY\s*=/i.test(passResult.output || '')) break;
           const auxPath = path.join(cache, jobname + '.aux');
           const bcfPath = path.join(cache, jobname + '.bcf');
-          if (pass === 1) {
+          if (pass === 1 && !light) {
             const auxText = await fsp.readFile(auxPath, 'utf8').catch(() => '');
             if (passResult.code === 0 && !passResult.timedOut && fs.existsSync(bcfPath)) {
               const biber = this.tex.get('biber');
@@ -479,7 +490,8 @@ class Compiler {
 
       // copy PDF next to sources
       let rootPdf = '';
-      if (ok && this.store.get('build.pdfInRoot', true) && pdfStat) {
+      // A draft PDF has boxes for images: it is for the preview, not to stand beside the sources.
+      if (ok && !draft && this.store.get('build.pdfInRoot', true) && pdfStat) {
         rootPdf = path.join(rootDir, jobname + '.pdf');
         try { await fsp.copyFile(pdfPath, rootPdf); } catch (err) { console.warn('copy pdf failed', err.message); }
       }
@@ -503,7 +515,8 @@ class Compiler {
       const duration = Date.now() - started;
       const result = {
         ok,
-        engine: actualRecipe === 'latexmk' ? 'latexmk' : engine,
+        engine: actualRecipe === 'latexmk' && !light ? 'latexmk' : engine,
+        light, draft,
         code: failedStep?.code ?? code,
         timedOut: !!(failedStep?.timedOut || timedOut),
         failedStep: failedStep ? {name:failedLabel, code:failedStep.code, detail:failedStep.detail} : undefined,

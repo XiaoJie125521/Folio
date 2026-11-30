@@ -28,7 +28,7 @@ const { searchProject, replaceProject } = require('./lib/search');
 const { scanVault } = require('./lib/notes');
 const {launchTargets,resolveOpenTarget}=require('./lib/open-target');
 const defaultApps = require('./lib/default-apps');
-const { WordExport } = require('./lib/word-export');
+const { WordExport, flatten: flattenTex } = require('./lib/word-export');
 const { Updater } = require('./lib/updater');
 
 const { registerProtocols } = require('./lib/protocols');
@@ -697,6 +697,42 @@ handle('word:export', async (opts = {}) => {
   return wordExport.export({ output: opts.output }, (stage) => send('word:progress', stage));
 });
 handle('word:installPandoc', async () => wordExport.installPandoc((line) => send('word:progress', line)));
+// A note prints the main window: the renderer has put the note in #printRoot, and print CSS
+// shows only that.
+handle('notes:exportPdf', async (opts = {}) => {
+  if (!opts.output) return { ok: false, error: '没有选择保存位置' };
+  if (!win || win.isDestroyed()) return { ok: false, error: '窗口已关闭' };
+  const footer = '<div style="width:100%;font:8px -apple-system,BlinkMacSystemFont,sans-serif;color:#999;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>';
+  // Chromium fills the page margins with the window's own background colour (the app's beige or
+  // dark grey); the PDF needs white there, so the window is white while it prints.
+  const windowBg = win.getBackgroundColor();
+  win.setBackgroundColor('#ffffff');
+  let data;
+  try {
+    data = await win.webContents.printToPDF({
+      pageSize: opts.pageSize || 'A4',
+      printBackground: true,
+      margins: { top: 0.8, bottom: 0.8, left: 0.85, right: 0.85 },
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: footer,
+      generateDocumentOutline: true
+    });
+  } finally {
+    if (!win.isDestroyed()) win.setBackgroundColor(windowBg);
+  }
+  try {
+    await fs.promises.writeFile(opts.output, data);
+  } catch (err) {
+    if (/EBUSY|EPERM|EACCES/.test(err.code || '')) return { ok: false, error: `${path.basename(opts.output)} 正被其他程序打开，请先关闭再导出` };
+    throw err;
+  }
+  return { ok: true, output: opts.output, bytes: data.length };
+});
+handle('notes:exportWord', async (opts = {}) => {
+  if (!opts.output) return { ok: false, error: '没有选择保存位置' };
+  return wordExport.exportNote({ html: String(opts.html || ''), title: String(opts.title || ''), output: opts.output, baseDir: opts.baseDir ? String(opts.baseDir) : '' });
+});
 handle('update:state', async () => updater.snapshot());
 handle('update:notice', async () => updater.takeNotice());
 handle('update:check', async () => updater.check());
@@ -865,16 +901,12 @@ handle('project:close', async () => {
 });
 handle('project:tree', async () => ({ ok: true, tree: await project.tree(), info: project.info() }));
 handle('project:assets', async () => ({ ok: true, ...(await project.assets()) }));
-handle('project:setRootFile', async (file) => {
+handle('project:setRootFile', async (file, opts = {}) => {
   compiler.stop();compiler.lastResult=null;
-  project.rootFile = file;
-  store.set('project.rootFile.' + Buffer.from(project.root).toString('hex').slice(0, 12), file);
-  return { ok: true, rootFile: file };
+  project.setRootFile(file, Boolean(opts?.pinned));
+  return { ok: true, rootFile: file, rootPinned: Boolean(project.rootPinned) };
 });
-handle('project:refreshRoot', async () => {
-  project.rootFile = await project.detectRootFile();
-  return { ok: true, rootFile: project.rootFile };
-});
+handle('project:refreshRoot', async () => ({ ok: true, rootFile: await project.unpinRootFile(), rootPinned: false }));
 
 // ------------------------------------------------------------------- file ops
 handle('fs:read', async (file) => {
@@ -968,6 +1000,32 @@ handle('tex:refresh', async () => {
 handle('tex:packages', async (query, limit) => ({ ok: true, ...(await tex.searchPackages(query || '', limit || 200)) }));
 handle('tex:fonts', async (force) => ({ ok: true, fonts: await tex.fonts(!!force) }));
 handle('tex:installPackage', async (name) => ({ ok: true, ...(await tex.installPackage(name)) }));
+// A package's manual, found by texdoc (TeX Live) or mthelp (MiKTeX). Returns the file so the
+// renderer opens a PDF in a reader tab; other formats go to the system.
+// The root document with its \\input and \\include files written in, for a whole-document word count.
+handle('tex:flatten', async () => {
+  const rootFile = project.rootFile;
+  if (!rootFile || !fs.existsSync(rootFile)) return { ok: false, error: '没有主文档' };
+  return { ok: true, rootFile, text: flattenTex(rootFile) };
+});
+handle('tex:texdoc', async (name) => {
+  const pkg = String(name || '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$/.test(pkg)) return { ok: false, error: '宏包名不合法' };
+  const { execFile } = require('node:child_process');
+  const win32 = process.platform === 'win32';
+  const dirs = [tex.binDir, ...(process.env.PATH || '').split(path.delimiter)].filter(Boolean);
+  const find = (exe) => dirs.map((d) => path.join(d, win32 ? exe + '.exe' : exe)).find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } }) || '';
+  const texdoc = find('texdoc');
+  const mthelp = !texdoc && find('mthelp');
+  if (!texdoc && !mthelp) return { ok: false, error: '没有找到 texdoc：TeX Live 自带它，MiKTeX 请用 mthelp' };
+  const args = texdoc ? ['-l', '-M', pkg] : ['--list-only', pkg];
+  const out = await new Promise((resolve) => execFile(texdoc || mthelp, args, { env: { ...process.env, ...(tex.env || {}) }, timeout: 20000, windowsHide: true }, (err, stdout) => resolve(String(stdout || ''))));
+  const files = out.split(/\r?\n/).map((line) => (texdoc ? line.split('\t')[2] : line.trim())).filter((f) => f && fs.existsSync(f));
+  if (!files.length) return { ok: false, error: `没有找到 ${pkg} 的文档` };
+  const file = files.find((f) => /\.pdf$/i.test(f)) || files[0];
+  if (!/\.pdf$/i.test(file)) await shell.openPath(file);
+  return { ok: true, file, pdf: /\.pdf$/i.test(file), all: files.slice(0, 8) };
+});
 handle('tex:codeStatus', async options => codeTools.status(options));
 handle('tex:prepareCode', async options => codeTools.prepare(options));
 handle('tex:styFiles', async () => ({ ok: true, files: await tex.styFiles() }));

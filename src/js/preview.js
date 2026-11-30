@@ -5,6 +5,7 @@
 import { ctx } from './ctx.js';
 import { $, clamp, escapeHtml } from './util.js';
 import {openVectorPdf,disposeVectorPdf} from './pdf-viewer.js';
+import { attachMagnifier } from './pdf-magnifier.js';
 
 export class PreviewController {
   constructor() {
@@ -30,6 +31,7 @@ export class PreviewController {
     this.stage.addEventListener('scroll', () => this.onScroll(), { passive: true });
     this.stage.addEventListener('dblclick', (e) => this.onDoubleClick(e));
     this.bindPinchZoom();
+    attachMagnifier(this);
     window.addEventListener('resize', () => this.relayout());
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => { cancelAnimationFrame(this.resizeFrame); this.resizeFrame = requestAnimationFrame(() => this.relayout()); });

@@ -15,6 +15,7 @@ const AdmZip = require('adm-zip');
 const { rasterPdf } = require('./pdf-raster');
 
 const FILTER = path.join(__dirname, 'word-export.lua');
+const NOTE_FILTER = path.join(__dirname, 'note-export.lua');
 const STYLE_VERSION = 1;
 const MIN_PANDOC = [3, 0];
 const FIGURE_DPI = 220;
@@ -250,8 +251,10 @@ function style(id, name, { basedOn = 'Normal', next, custom = false, pPr = '', r
 }
 
 /** pandoc's default styles turned into a plain paper: one serif face, black headings,
- *  centred figures and captions, and for Chinese the usual 宋体/黑体 with a two-character indent. */
-function paperStyles(lang, book) {
+ *  centred figures and captions, and for Chinese the usual 宋体/黑体 with a two-character indent.
+ *  A note keeps the faces but reads like the note did: no indent, space between paragraphs,
+ *  everything left-aligned. */
+function paperStyles(lang, book, kind = 'paper') {
   const zh = lang === 'zh';
   const size = (half) => `<w:sz w:val="${half}"/><w:szCs w:val="${half}"/>`;
   const indent = zh ? '<w:ind w:firstLineChars="200" w:firstLine="480"/>' : '<w:ind w:firstLine="360"/>';
@@ -264,6 +267,18 @@ function paperStyles(lang, book) {
     rPr: fonts(lang, true) + (zh ? '' : '<w:b/>') + black + size(half)
   });
   const caption = `<w:keepLines/><w:spacing w:before="60" w:after="120"/>${noIndent}<w:jc w:val="center"/>`;
+  if (kind === 'note') {
+    const noteBody = `<w:spacing w:before="0" w:after="160" w:line="${zh ? 312 : 288}" w:lineRule="auto"/>${noIndent}<w:jc w:val="left"/>`;
+    return {
+      ...paperStyles(lang, false),
+      BodyText: style('BodyText', 'Body Text', { pPr: noteBody }),
+      FirstParagraph: style('FirstParagraph', 'First Paragraph', { basedOn: 'BodyText', next: 'BodyText', custom: true }),
+      Heading1: heading(1, 30),
+      Heading2: heading(2, 26),
+      Heading3: heading(3, 24),
+      Title: style('Title', 'Title', { next: 'BodyText', pPr: `<w:spacing w:before="0" w:after="240"/>${noIndent}`, rPr: fonts(lang, true) + '<w:b/>' + black + size(36) })
+    };
+  }
   return {
     BodyText: style('BodyText', 'Body Text', { pPr: body + indent + '<w:jc w:val="both"/>' }),
     FirstParagraph: style('FirstParagraph', 'First Paragraph', { basedOn: 'BodyText', next: 'BodyText', custom: true, pPr: zh ? '' : noIndent }),
@@ -291,27 +306,33 @@ const TABLE_STYLE = '<w:style w:type="table" w:default="1" w:styleId="Table"><w:
   + '<w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr>'
   + '<w:tblStylePr w:type="firstRow"><w:tcPr><w:tcBorders><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tcBorders></w:tcPr></w:tblStylePr></w:style>';
 
-function restyle(xml, lang, book) {
+function restyle(xml, lang, book, kind = 'paper') {
   xml = xml.replace(/(<w:rPrDefault>\s*<w:rPr>\s*)<w:rFonts[^>]*\/>/, `$1${fonts(lang)}`);
   const replace = (id, block) => {
     const re = new RegExp(`<w:style\\b[^>]*w:styleId="${id}"[^>]*>[\\s\\S]*?</w:style>`);
     xml = re.test(xml) ? xml.replace(re, () => block) : xml.replace('</w:styles>', () => block + '</w:styles>');
   };
-  for (const [id, block] of Object.entries(paperStyles(lang, book))) replace(id, block);
+  for (const [id, block] of Object.entries(paperStyles(lang, book, kind))) replace(id, block);
   replace('Table', TABLE_STYLE);
   return xml;
 }
 
-async function referenceDoc(pandoc, version, lang, book, dir) {
-  const file = path.join(dir, `reference-${lang}${book ? '-book' : ''}-${version}-${STYLE_VERSION}.docx`);
+async function referenceDoc(pandoc, version, lang, book, dir, kind = 'paper') {
+  const file = path.join(dir, `reference-${kind === 'note' ? 'note-' : ''}${lang}${book ? '-book' : ''}-${version}-${STYLE_VERSION}.docx`);
   if (isFile(file)) return file;
   const res = await call(pandoc, ['--print-default-data-file', 'reference.docx'], { timeout: 30000 });
   if (res.code !== 0 || !res.stdout.length) return '';
   const zip = new AdmZip(res.stdout);
-  zip.updateFile('word/styles.xml', Buffer.from(restyle(zip.readAsText('word/styles.xml'), lang, book), 'utf8'));
+  zip.updateFile('word/styles.xml', Buffer.from(restyle(zip.readAsText('word/styles.xml'), lang, book, kind), 'utf8'));
   await fsp.mkdir(dir, { recursive: true });
   zip.writeZip(file);
   return file;
+}
+
+/** The renderer's note HTML as a page pandoc can read. */
+function noteHtmlDocument(html, title) {
+  const esc = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title></head><body>${html}</body></html>`;
 }
 
 // --------------------------------------------------------------------- export
@@ -362,6 +383,29 @@ class WordExport {
       child.on('error', (err) => resolve({ ok: false, error: err.message }));
       child.on('close', (code) => resolve(code === 0 && findPandoc() ? { ok: true } : { ok: false, error: 'Homebrew 没能装好 pandoc，详情见上面的输出' }));
     });
+  }
+
+  /** A note rendered by the renderer (HTML with TeX math) to Word. */
+  async exportNote({ html, title, output, baseDir }) {
+    const pandoc = findPandoc();
+    if (!pandoc) return { ok: false, error: '没有找到 pandoc' };
+    const version = await pandocVersion(pandoc);
+    if (!versionOk(version)) return { ok: false, error: `pandoc ${version || ''} 太旧，请升级到 3.0 或更新版本` };
+    const text = String(html || '').replace(/<[^>]+>/g, '');
+    const lang = (text.match(/[\u3400-\u9fff]/g) || []).length > 20 || /[\u3400-\u9fff]/.test(title || '') ? 'zh' : 'en';
+    const reference = await referenceDoc(pandoc, version, lang, false, path.join(this.dataDir, 'word'), 'note').catch(() => '');
+    const args = ['-f', 'html', '-t', 'docx', '-o', output, '--lua-filter', NOTE_FILTER, '-M', `lang=${lang === 'zh' ? 'zh-CN' : 'en-US'}`];
+    if (title) args.push('-M', `title=${title}`);
+    if (baseDir) args.push('--resource-path', baseDir);
+    if (reference) args.push('--reference-doc', reference);
+    const res = await call(pandoc, args, { cwd: baseDir && fs.existsSync(baseDir) ? baseDir : undefined, input: noteHtmlDocument(html, title), timeout: 120000 });
+    const warnings = res.stderr.split(/\r?\n/).map((line) => /^\[WARNING\]\s*(.+)/.exec(line)?.[1]?.trim()).filter((w) => w && !/translation/i.test(w));
+    if (res.code !== 0) {
+      const err = res.stderr.trim();
+      if (/permission denied|resource busy|being used/i.test(err)) return { ok: false, error: `${path.basename(output)} 正被其他程序打开，请先关闭再导出` };
+      return { ok: false, error: err.split(/\r?\n/).filter((l) => !/^\[WARNING\]/.test(l)).slice(-4).join('\n') || 'pandoc 失败' };
+    }
+    return { ok: true, output, warnings: [...new Set(warnings)].slice(0, 30) };
   }
 
   async export({ output }, progress = () => {}) {
@@ -478,4 +522,4 @@ class WordExport {
   }
 }
 
-module.exports = { WordExport, findPandoc, versionOk, readAux, readBbl, describe, flatten, restyle, lua, groups };
+module.exports = { WordExport, noteHtmlDocument, findPandoc, versionOk, readAux, readBbl, describe, flatten, restyle, lua, groups };

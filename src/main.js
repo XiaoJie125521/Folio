@@ -33,10 +33,13 @@ import { createGrammar } from './js/grammar.js';
 import { createQuiver } from './js/quiver.js';
 import { beautify, normalizePunctuation, applyDisplayStyle, splitLines, ENVIRONMENTS } from './js/latex.js';
 import { NoteVault } from './js/notes.js';
+import { initBookmarks } from './js/bookmarks.js';
+import { exportNotePdf, exportNoteWord } from './js/note-export.js';
 import { openVaultMenu, openVaultManager } from './js/vaults.js';
 import { ReaderManager } from './js/reader.js';
 import { normalizeAccent, accentInk } from './js/apple-look.js';
 import { effectLevel, initPointerLight } from './js/effects.js';
+import { countTex } from './js/tex-count.js';
 import {
   $, $$, el, icon, escapeHtml, toast, joinPath, baseName, extOf, relPath, isPathInside, samePath, debounce, clamp, textStats, formatBytes, copyText, openMenu, openPopover, fileIcon } from './js/util.js';
 
@@ -135,6 +138,7 @@ async function boot() {
   ctx.sidebar = new Sidebar();
   ctx.sidebar.init();
   ctx.vault.init();
+  initBookmarks();
   ctx.dialogs = createDialogs();
   ctx.settingsUI = createSettingsUI();
   ctx.commands = createCommands();
@@ -207,6 +211,8 @@ async function boot() {
   if (info.capture?.enabled) await applyCaptureView();
 
   window.__folio = ctx;
+  // Lets scripts and tests export a note to a chosen path without the save dialog.
+  ctx.noteExport = { pdf: exportNotePdf, word: exportNoteWord };
   void initUpdates();
   if(info.initialFile)await openDocument(info.initialFile,{silent:true});
   for(const target of await api.takeOpenTargets())await openTarget(target);
@@ -1321,7 +1327,7 @@ async function refreshBibEntries() {
   const entries = [];
   if (ctx.state.overleafLive?.active) {
     for (const [p, doc] of ctx.state.docs) {
-      if (/\.bib$/i.test(p) && doc?.model) entries.push(...parseBib(doc.model.getValue()));
+      if (/\.bib$/i.test(p) && doc?.model) entries.push(...parseBib(doc.model.getValue()).map((e) => ({ ...e, bibFile: p })));
     }
     ctx.state.bibEntries = entries;
     ctx.refs?.refreshMarkers();
@@ -1330,7 +1336,7 @@ async function refreshBibEntries() {
   for (const file of ctx.state.assets.bib || []) {
     const full = joinPath(ctx.state.project.root, file);
     const res = await api.fs.read(full);
-    if (res.ok && res.text) entries.push(...parseBib(res.text));
+    if (res.ok && res.text) entries.push(...parseBib(res.text).map((e) => ({ ...e, bibFile: full })));
   }
   ctx.state.bibEntries = entries;
   ctx.refs?.refreshMarkers();
@@ -1357,33 +1363,48 @@ async function loadPackages() {
   });
 }
 
+/**
+ * Makes `file` the project's main document. The file tree's right-click menu and the status
+ * bar's picker both come here, so the tree's 主文档 tag, the status bar and the preview agree.
+ */
+async function setRootDocument(file, { build = true } = {}) {
+  if (!file || !ctx.state.project.root) return false;
+  const isLive = Boolean(ctx.state.overleafLive?.active);
+  const res = isLive ? await api.overleaf.liveSetRootDoc(file) : await api.project.setRootFile(file, { pinned: true });
+  if (res && res.ok === false) { toast({ type: 'error', title: '切换主文档失败', body: res.error || '' }); return false; }
+  const next = res?.rootFile || file;
+  const changed = next !== ctx.state.project.rootFile;
+  // The old document's PDF and problems belong to it; show the new one's last PDF meanwhile.
+  if (changed && !isLive) resetProjectPreview();
+  ctx.state.project.rootFile = next;
+  // Picked by hand: builds keep to it instead of switching to whichever complete .tex is open.
+  ctx.state.project.rootPinned = true;
+  $('#sbRootName').textContent = baseName(next);
+  ctx.sidebar?.expandTo?.(next);
+  ctx.sidebar?.renderTree?.();
+  if (changed && !isLive) { previewSuspended = false; await loadCachedPreview(previewGeneration); }
+  toast({ type: 'success', title: '主文档已切换', body: isLive ? baseName(next) : relPath(ctx.state.project.root, next) || baseName(next) });
+  if (build) ctx.cmd('build.run');
+  return true;
+}
+
 async function chooseRootFile() {
   if (!ctx.state.project.root) return;
   const isLive = Boolean(ctx.state.overleafLive?.active);
   const fullFor = (f) => (isLive ? `${ctx.state.project.root}/${f}` : joinPath(ctx.state.project.root, f));
-  const items = (ctx.state.assets.tex || [])
+  // Files made since the project opened count too, so the list is read afresh each time.
+  if (!isLive) await refreshAssets();
+  const depth = (f) => f.split('/').length;
+  const files = (ctx.state.assets.tex || [])
     .filter((f) => /\.(tex|ltx)$/i.test(f))
-    .slice(0, 40)
-    .map((f) => ({
-      label: f,
-      icon: 'paper',
-      checked: ctx.state.project.rootFile === fullFor(f),
-      onClick: async () => {
-        const full = fullFor(f);
-        if (isLive) {
-          const res = await api.overleaf.liveSetRootDoc(full);
-          if (res && res.ok === false) return toast({ type: 'error', title: '切换主文档失败', body: res.error || '' });
-          ctx.state.project.rootFile = res?.rootFile || full;
-        } else {
-          await api.project.setRootFile(full);
-          ctx.state.project.rootFile = full;
-        }
-        $('#sbRootName').textContent = baseName(ctx.state.project.rootFile);
-        toast({ type: 'success', title: '主文档已切换', body: f });
-        ctx.cmd('build.run');
-      }
-    }));
-  if (!items.length) return toast({ type: 'info', title: '项目中还没有 .tex 文件' });
+    .sort((a, b) => depth(a) - depth(b) || a.localeCompare(b, 'zh-CN'));
+  if (!files.length) return toast({ type: 'info', title: '项目中还没有 .tex 文件' });
+  const items = files.map((f) => ({
+    label: f,
+    icon: 'paper',
+    checked: samePath(ctx.state.project.rootFile, fullFor(f)),
+    onClick: () => setRootDocument(fullFor(f))
+  }));
   openMenu($('#sbRootFile'), [{ group: '编译主文档（含 \\documentclass）' }, ...items], { align: 'left', minWidth: 280 });
 }
 
@@ -1903,6 +1924,8 @@ async function openPreviewOnLoad(generation = previewGeneration) {
  */
 async function compileTarget(opts = {}) {
   const root = ctx.state.project.rootFile || '';
+  // A main document picked by hand stays; 编译此文件 (opts.file) still builds another one.
+  if (root && ctx.state.project.rootPinned && !opts.file) return root;
   const want = opts.file || ctx.state.activePath || '';
   if (!/\.(tex|ltx)$/i.test(want) || !isPathInside(want, ctx.state.project.root)) return root;
   if (samePath(want, root)) return root;
@@ -1998,7 +2021,9 @@ async function runBuild(opts = {}) {
     buildStartedAt = Date.now();
     setBuildStatus('building', '编译中…');
     ctx.preview.setBusy(true);
-    const res = await api.build.run({ file: ctx.state.project.rootFile || ctx.state.activePath, live: !!opts.live, background: !!opts.background });
+    const auto = !!(opts.live || opts.background);
+    const light = opts.light ?? (auto && ctx.state.settings.build.lightAuto !== false);
+    const res = await api.build.run({ file: ctx.state.project.rootFile || ctx.state.activePath, live: !!opts.live, background: !!opts.background, light, draft: light && !!ctx.state.settings.build.draftImages });
     if (generation !== previewGeneration) return;
     if (res?.needsProjectBuild) {
       ctx.preview.setBusy(false);
@@ -2090,7 +2115,7 @@ function handleBuildDone(result) {
   const errorCount=ctx.state.problems.filter(p=>p.severity==='error').length;
   if(!result.ok)ctx.state.log+='\n— 本次失败的日志末尾 —\n'+(result.transcriptTail||result.error||'未收到排版日志，请检查引擎与文件写入权限。')+'\n';
   ctx.preview.setBusy(false);
-  setBuildStatus(result.ok ? 'ok' : 'error', result.cached ? '已加载 PDF' : result.ok ? `编译成功 · ${(result.duration / 1000).toFixed(1)}s` : `编译失败 · ${errorCount} 个错误`);
+  setBuildStatus(result.ok ? 'ok' : 'error', result.cached ? '已加载 PDF' : result.ok ? `${result.light ? '轻量编译' : '编译'}成功${result.draft ? '（草稿图片）' : ''} · ${(result.duration / 1000).toFixed(1)}s` : `编译失败 · ${errorCount} 个错误`);
   lastPages = result.pages || [];
   if (ctx.state.previewMode !== 'markdown') {
     if(result.ok&&result.pdf){
@@ -2245,14 +2270,28 @@ function updateSelectionStats(selectedText) {
     el.removeAttribute('title');
     return;
   }
-  const st = textStats(text);
-  const parts = [`选中 ${st.cjkChars} 汉字`, `${st.latinWords} 词`];
+  const st = statusCount(text, false);
+  const parts = [`选中 ${st.cjk} 汉字`, `${st.words} 词`];
   if (st.formulas > 0) parts.push(`${st.formulas} 公式`);
   el.textContent = parts.join(' · ');
-  el.title = `已选中 ${text.length} 字符（${st.cjkChars} 汉字，${st.latinWords} 英文词，${st.formulas} 公式）`;
+  el.title = `已选中 ${text.length} 字符（${st.cjk} 汉字，${st.words} 英文词，${st.formulas} 公式）`;
   el.hidden = false;
 }
 
+/**
+ * A .tex file is counted the way the 字数统计 dialog counts it: only the text a reader reads,
+ * with inline and display formulas together. Other files are counted as plain text.
+ */
+function statusCount(text, whole) {
+  if (!/\.(tex|ltx)$/i.test(ctx.state.activePath || '')) {
+    const st = textStats(text);
+    return { cjk: st.cjkChars, words: st.latinWords, formulas: st.formulas };
+  }
+  const r = countTex(text, { whole: whole && /\\begin\s*\{document\}/.test(text) });
+  return { cjk: r.cjk, words: r.words, formulas: r.inlineMath + r.displayMath };
+}
+
+let statsTimer = 0;
 function updateStats() {
   const doc = ctx.state.docs.get(ctx.state.activePath);
   const statsEl = $('#sbStats');
@@ -2261,10 +2300,15 @@ function updateStats() {
     updateSelectionStats('');
     return;
   }
-  const text = doc.model.getValue();
-  const st = textStats(text);
-  statsEl.textContent = `${st.cjkChars} 汉字 · ${st.latinWords} 词 · ${st.formulas} 公式`;
-  updateSelectionStats();
+  // Counting a long file on every keystroke is wasted work: count once typing pauses.
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(() => {
+    const current = ctx.state.docs.get(ctx.state.activePath);
+    if (!current) return;
+    const st = statusCount(current.model.getValue(), true);
+    statsEl.textContent = `${st.cjk} 汉字 · ${st.words} 词 · ${st.formulas} 公式`;
+    updateSelectionStats();
+  }, 150);
   const rootName = ctx.state.project.rootFile ? baseName(ctx.state.project.rootFile) : '未识别主文档';
   $('#sbRootName').textContent = rootName;
   $('#sbSpaces').textContent = `空格: ${ctx.state.settings.editor.indentSize || 2}`;
@@ -2857,9 +2901,11 @@ ctx.app = {
   toggleRibbon,
   refreshRootFile: async () => {
     const res = await api.project.refreshRoot();
+    if (res.ok) ctx.state.project.rootPinned = false;
     if (res.ok && res.rootFile) {
       ctx.state.project.rootFile = res.rootFile;
       $('#sbRootName').textContent = baseName(res.rootFile);
+      ctx.sidebar?.renderTree?.();
       toast({ type: 'success', title: '主文档已重新识别', body: baseName(res.rootFile) });
     }
   },
@@ -2876,6 +2922,7 @@ ctx.app = {
   markDirty,
   cycleTab,
   runBuild,
+  setRootDocument,
   loadCachedPreview,
   stopBuild,
   cleanBuild,

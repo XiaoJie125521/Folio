@@ -165,10 +165,9 @@ export async function openOverleafSettings(){
           <button class="btn btn-outline" data-ol-disconnect>断开实时连接</button>
         </div>
       </div>`,
-    foot:`<button class="btn btn-outline" data-cancel>关闭</button><button class="btn btn-primary" data-save ${writable?'':'disabled'}>保存设置</button>`
+    foot:`<span class="spacer"></span><button class="btn btn-primary" data-save ${writable?'':'disabled'}>保存设置</button>`
   });
 
-  m.root.querySelector('[data-cancel]').onclick=m.close;
   m.root.querySelector('[data-ol-open-web]').onclick=()=>{
     ctx.api.openExternal(`https://www.overleaf.com/project/${live.projectId}`);
   };

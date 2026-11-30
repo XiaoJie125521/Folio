@@ -12,20 +12,21 @@ export default async function ({ evalJs, sleep, send, press, shot }) {
   assert.equal(await evalJs('!!document.querySelector("#engineBtn,.ribbon .engine-btn")'), false, 'duplicate engine selector removed');
   assert.ok(await evalJs('!!document.querySelector(".split-btn [data-menu=build]")'));
 
-  // Symbols are typeset by KaTeX on one sheet; hovering shows the LaTeX code.
+  // Symbols are typeset by KaTeX on one sheet; hovering shows the LaTeX code. The sidebar's
+  // symbols panel uses the same grid, so every lookup stays inside the dialog.
   await evalJs('window.__folio.dialogs.openSymbols("greek")');
-  await until('document.querySelectorAll(".symbol-math .symbol-btn .katex").length>=30');
+  await until('document.querySelectorAll("#modalLayer .symbol-math .symbol-btn .katex").length>=30');
   for (const group of ['operators', 'relations', 'arrows', 'calculus', 'structures', 'spacing']) {
-    await evalJs(`document.querySelector('.symbol-tabs [data-group="${group}"]').click()`);
-    await until('!!document.querySelector(".symbol-math .symbol-btn")');
-    assert.equal(await evalJs('document.querySelectorAll(".symbol-math .symbol-fallback").length'), 0, group + ' renders with KaTeX');
-    assert.equal(await evalJs('[...document.querySelectorAll(".symbol-btn")].filter(b=>!b.querySelector(".katex")).length'), 0);
+    await evalJs(`document.querySelector('#modalLayer .symbol-tabs [data-group="${group}"]').click()`);
+    await until('!!document.querySelector("#modalLayer .symbol-math .symbol-btn")');
+    assert.equal(await evalJs('document.querySelectorAll("#modalLayer .symbol-math .symbol-fallback").length'), 0, group + ' renders with KaTeX');
+    assert.equal(await evalJs('[...document.querySelectorAll("#modalLayer .symbol-btn")].filter(b=>!b.querySelector(".katex")).length'), 0);
   }
-  assert.equal(await evalJs('getComputedStyle(document.querySelector(".symbol-math .symbol-btn")).borderTopWidth'), '0px', 'cells are not boxed');
-  await evalJs(`document.querySelector('.symbol-tabs [data-group="structures"]').click()`);await sleep(200);
-  const target = await evalJs('(()=>{const r=document.querySelector(".symbol-math .symbol-btn").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()');
+  assert.equal(await evalJs('getComputedStyle(document.querySelector("#modalLayer .symbol-math .symbol-btn")).borderTopWidth'), '0px', 'cells are not boxed');
+  await evalJs(`document.querySelector('#modalLayer .symbol-tabs [data-group="structures"]').click()`);await sleep(200);
+  const target = await evalJs('(()=>{const r=document.querySelector("#modalLayer .symbol-math .symbol-btn").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()');
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...target }); await sleep(450);
-  const readout = await evalJs('({code:document.querySelector(".symbol-readout .sr-tex").textContent,tip:document.querySelector(".symbol-math .symbol-btn").dataset.tip||document.querySelector(".symbol-math .symbol-btn").title})');
+  const readout = await evalJs('({code:document.querySelector(".symbol-readout .sr-tex").textContent,tip:document.querySelector("#modalLayer .symbol-math .symbol-btn").dataset.tip||document.querySelector("#modalLayer .symbol-math .symbol-btn").title})');
   assert.equal(readout.code, '\\frac{}{}', 'hover shows the LaTeX code without placeholders');
   assert.equal(readout.tip, '\\frac{}{}', 'tooltip carries the same code');
   await shot('.capture/features-symbols.png');

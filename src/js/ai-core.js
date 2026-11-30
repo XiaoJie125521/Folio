@@ -218,9 +218,8 @@ export function createAI() {
     if (record.responseMode === 'answer') return ctx.dialogs.modal({
       title: record.title || 'AI 回答', subtitle: '检查与解释 · 回答不会替换原文', width: 900, height: 'min(80vh, 700px)',
       body: `${record.incomplete ? '<div class="ai-result-warning">回答达到长度上限，可能不完整。</div>' : ''}<div class="ai-answer markdown-body">${renderMarkdown(record.suggestion)}</div>`,
-      foot: '<button class="btn btn-sm" data-answer-close>关闭</button><span class="spacer"></span><button class="btn btn-sm" data-answer-followup>追问 / 改编</button><button class="btn btn-sm" data-answer-continue>继续回答</button><button class="btn btn-sm" data-answer-copy>复制回答</button>',
+      foot: '<span class="spacer"></span><button class="btn btn-sm" data-answer-followup>追问 / 改编</button><button class="btn btn-sm" data-answer-continue>继续回答</button><button class="btn btn-sm" data-answer-copy>复制回答</button>',
       onMount: ({ root, close }) => {
-        root.querySelector('[data-answer-close]').onclick = close;
         root.querySelector('[data-answer-copy]').onclick = () => copyText(record.suggestion);
         root.querySelector('[data-answer-followup]').onclick=()=>{close();followup(record);};
         root.querySelector('[data-answer-continue]').onclick=()=>{close();followup(record,'请接着上一条回答继续，从中断处接续，不重复已经回答的内容。');};
@@ -238,7 +237,7 @@ export function createAI() {
     return ctx.dialogs.modal({
       title: `${applied ? '已修改' : 'AI 建议'}${record.title === 'AI 建议' ? '' : ' · ' + record.title}`, subtitle: applied ? '此记录已应用到文档，不会重复插入或替换' : '先预览差异，再决定是否修改原文件',
       iconName: applied ? 'check' : 'sparkles', width: 900, height: 'min(80vh, 700px)', body,
-      foot: `<button class="btn btn-sm" data-btn="close">关闭</button><span class="spacer"></span><button class="btn btn-sm" data-btn="copy">${icon('copy')}复制</button>${applied ? '' : `<button class="btn btn-sm" data-btn="regen">${icon('refresh')}重新生成</button><button class="btn btn-sm" data-btn="insert" ${record.incomplete || !record.sourcePath ? 'disabled' : ''}>${icon('plus')}插入到下方</button>${record.original ? `<button class="btn btn-sm btn-primary" data-btn="replace" ${record.incomplete || !record.snapshot.range ? 'disabled' : ''}>${icon('check')}替换</button>` : `<button class="btn btn-sm btn-primary" data-btn="insertCursor" ${record.incomplete || !record.sourcePath ? 'disabled' : ''}>${icon('plus')}插入到原光标处</button>`}`}`,
+      foot: `<span class="spacer"></span><button class="btn btn-sm" data-btn="copy">${icon('copy')}复制</button>${applied ? '' : `<button class="btn btn-sm" data-btn="regen">${icon('refresh')}重新生成</button><button class="btn btn-sm" data-btn="insert" ${record.incomplete || !record.sourcePath ? 'disabled' : ''}>${icon('plus')}插入到下方</button>${record.original ? `<button class="btn btn-sm btn-primary" data-btn="replace" ${record.incomplete || !record.snapshot.range ? 'disabled' : ''}>${icon('check')}替换</button>` : `<button class="btn btn-sm btn-primary" data-btn="insertCursor" ${record.incomplete || !record.sourcePath ? 'disabled' : ''}>${icon('plus')}插入到原光标处</button>`}`}`,
       onMount: ({ root, close }) => {
         if (!applied) {
           const toggle = document.createElement('button');
@@ -251,7 +250,6 @@ export function createAI() {
             toggle.setAttribute('aria-pressed', String(!off));
           });
         }
-        root.querySelector('[data-btn="close"]').onclick = close;
         root.querySelector('[data-btn="copy"]').onclick = () => copyText(record.appliedText || record.suggestion);
         const revise=document.createElement('button');revise.className='btn btn-sm';revise.textContent='追问 / 改编';revise.dataset.btn='revise';root.querySelector('.modal-foot').append(revise);revise.onclick=()=>{close();followup(record);};
         root.querySelector('[data-btn="regen"]')?.addEventListener('click', () => {

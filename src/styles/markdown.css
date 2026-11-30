@@ -34,7 +34,7 @@
   max-width: 100%;
   font-variant-ligatures: common-ligatures;
 }
-html[data-theme="dark"] .md-preview {
+html[data-theme="dark"] .md-preview:not(.md-print) {
   --md-text: #dadada;
   --md-muted: #b3b3b3;
   --md-faint: #666666;
@@ -225,3 +225,25 @@ html[data-theme="dark"] .md-preview {
 .md-preview .md-references ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .md-preview .md-references li { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin: 0; padding: 0; font-size: 0.9em; line-height: 1.5; color: var(--md-muted); }
 .md-preview .md-ref-num { color: var(--md-faint); font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------ export to PDF
+   The note to print sits in #printRoot, laid out off screen so its fonts and
+   images load; printing shows only it, on white, in the light colours. */
+@media screen {
+  #printRoot { position: fixed; left: -12000px; top: 0; width: 680px; visibility: hidden; pointer-events: none; }
+}
+@media print {
+  html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+  html::before, html::after, body::before, body::after { display: none !important; content: none !important; }
+  body > :not(#printRoot) { display: none !important; }
+  #printRoot { display: block; position: static; width: auto; visibility: visible; }
+  .md-print { --md-bg: #fff; --md-size: 11pt; color-scheme: light; max-width: none; margin: 0; padding: 0; }
+  .md-print .md-inline-title { margin: 0 0 0.6em; font-size: 1.75em; font-weight: 700; line-height: 1.2; }
+  .md-print :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .md-print :is(pre, table, img, figure, .md-math-block, .callout, blockquote, .md-embed-note, tr) { break-inside: avoid; }
+  .md-print :is(pre, .md-math-block) { overflow: visible; }
+  .md-print img { max-width: 100%; height: auto; }
+  .md-print .md-properties { display: none; }
+  .md-print summary.callout-title::after { display: none; }
+}
+

@@ -4,6 +4,13 @@
  * stays declarative and is reused by the palette, menus and shortcuts.
  */
 import { startPresentation, togglePdfFullscreen } from './presentation.js';
+import { exportActiveNote } from './export-panel.js';
+import { toggleBookmark, stepBookmark, clearBookmarks } from './bookmarks.js';
+import { shiftSectionAtCursor } from './structure-edit.js';
+import { openMatrixWizard } from './matrix-wizard.js';
+import { openWordCount } from './word-count.js';
+import { openPackageDoc, commandAt } from './tex-jump.js';
+import { toggleStickyMagnifier } from './pdf-magnifier.js';
 import { ctx } from './ctx.js';
 import { $, $$, el, icon, escapeHtml, debounce, toast, joinPath, baseName, extOf } from './util.js';
 import { eventCombo as eventToCombo, normalizeCombo, platformCombo, formatKeys } from './keys.js';
@@ -54,6 +61,12 @@ export function createCommands() {
 
   /* ---------------------------------------------------------------- build */
   register({ id: 'build.run', title: '编译文档', group: '编译', icon: 'play', keys: 'Ctrl+Alt+B', run: (opts) => ctx.app.runBuild(opts) });
+  register({ id: 'build.light', title: '轻量编译（单遍，不跑文献）', group: '编译', icon: 'auto-build', run: () => ctx.app.runBuild({ light: true }) });
+  register({ id: 'build.draftImages', title: '开关草稿图片（轻量编译）', group: '编译', icon: 'image', run: async () => {
+    const next = !ctx.state.settings.build.draftImages;
+    await ctx.api.settings.set('build.draftImages', next);
+    toast({ type: 'info', title: next ? '轻量编译将用草稿图片' : '轻量编译显示真实图片' });
+  } });
   register({ id: 'build.stop', title: '停止编译', group: '编译', icon: 'stop', run: () => ctx.app.stopBuild() });
   register({ id: 'build.clean', title: '清理过程文件', group: '编译', icon: 'broom', run: (all) => ctx.app.cleanBuild(all) });
   register({ id: 'build.toggleProblems', title: '切换问题面板', group: '编译', icon: 'alert', keys: 'Ctrl+Shift+M', run: () => ctx.app.toggleProblems() });
@@ -139,7 +152,7 @@ export function createCommands() {
     register({ id: 'insert.code', title: '插入代码块', group: '插入', icon: 'code', run: () => ctx.dialogs.openCodeDialog('code') });
     register({ id: 'insert.algorithm', title: '插入伪代码块', group: '插入', icon: 'algorithm', run: () => ctx.dialogs.openCodeDialog('algorithm') });
   register({ id: 'insert.cite', title: '插入文献引用', group: '插入', icon: 'book', keys: 'Ctrl+Shift+C', run: (key) => ctx.dialogs.openCitePicker(key) });
-  register({ id: 'insert.symbols', title: '数学符号面板', group: '插入', icon: 'sigma', run: () => ctx.dialogs.openSymbols() });
+  register({ id: 'insert.symbols', title: '显示数学符号面板（侧边栏）', group: '插入', icon: 'omega', run: () => ctx.sidebar.show('symbols') });
   register({ id: 'insert.environment', title: '插入环境', group: '插入', icon: 'code', run: () => ctx.dialogs.openEnvironmentPicker() });
   register({ id: 'insert.footnote', title: '插入脚注', group: '插入', icon: 'message', run: () => ctx.app.wrapWith('\\footnote') });
   register({ id: 'insert.list', title: '插入列表环境', group: '插入', icon: 'list-ul', run: (kind) => ctx.app.insertList(kind) });
@@ -147,6 +160,31 @@ export function createCommands() {
 
   /* ---------------------------------------------------------------- export */
   register({ id: 'export.pdf', title: '用系统程序打开 PDF', group: '导出', icon: 'paper', run: () => ctx.app.openPdfExternal() });
+  register({ id: 'bookmark.toggle', title: '书签：给当前行加上 / 取消', group: '编辑', icon: 'bookmark', keys: 'Ctrl+Alt+K', run: () => toggleBookmark() });
+  register({ id: 'bookmark.next', title: '书签：下一个', group: '编辑', icon: 'arrow-down', keys: 'Ctrl+Alt+L', run: () => stepBookmark(1) });
+  register({ id: 'bookmark.prev', title: '书签：上一个', group: '编辑', icon: 'arrow-up', keys: 'Ctrl+Alt+J', run: () => stepBookmark(-1) });
+  register({ id: 'bookmark.panel', title: '书签：显示书签面板', group: '编辑', icon: 'bookmark', run: () => ctx.sidebar.show('bookmarks') });
+  register({ id: 'bookmark.clear', title: '书签：清除全部', group: '编辑', icon: 'trash', run: () => clearBookmarks() });
+  register({ id: 'edit.sectionPromote', title: '章节升一级（选区或光标所在的节）', group: '编辑', icon: 'arrow-up', run: () => shiftSectionAtCursor(-1) });
+  register({ id: 'edit.sectionDemote', title: '章节降一级（选区或光标所在的节）', group: '编辑', icon: 'arrow-down', run: () => shiftSectionAtCursor(1) });
+  register({ id: 'insert.matrix', title: '插入矩阵…', group: '插入', icon: 'matrix', run: () => openMatrixWizard() });
+  register({ id: 'tools.wordCount', title: '字数统计', group: '工具', icon: 'type', run: () => openWordCount() });
+  register({ id: 'tools.texdoc', title: '打开宏包文档（texdoc）…', group: '工具', icon: 'book', run: async () => {
+    const editor = ctx.editor?.editor;
+    const model = editor?.getModel();
+    const pos = editor?.getPosition();
+    const hit = model && pos ? commandAt(model.getLineContent(pos.lineNumber), pos.column) : null;
+    const guess = hit && /^(?:usepackage|RequirePackage|documentclass)$/.test(hit.cmd) ? hit.item : '';
+    const name = await ctx.dialogs.prompt({ title: '打开宏包文档', label: '宏包或文档类的名字', value: guess, placeholder: '如 amsmath、tikz、ctex', confirmText: '打开' });
+    if (name && name.trim()) await openPackageDoc(name.trim());
+  } });
+  register({ id: 'preview.magnifier', title: 'PDF 放大镜（按住 ⌥/Alt 也可以）', group: '预览', icon: 'zoom-in', run: () => {
+    const on = toggleStickyMagnifier();
+    toast({ type: 'info', title: on ? '放大镜已打开：在 PDF 上移动鼠标，按 Esc 关闭' : '放大镜已关闭', timeout: 2200 });
+  } });
+  register({ id: 'export.word', title: '导出 Word（主文档）', group: '导出', icon: 'download', run: () => ctx.sidebar.show('export') });
+  register({ id: 'export.notePdf', title: '把当前笔记导出为 PDF', group: '导出', icon: 'download', run: () => exportActiveNote('pdf') });
+  register({ id: 'export.noteWord', title: '把当前笔记导出为 Word', group: '导出', icon: 'download', run: () => exportActiveNote('word') });
   register({ id: 'export.bib', title: 'DOI / arXiv 抓取 BibTeX', group: '导出', icon: 'download', run: () => ctx.dialogs.openDoiFetch() });
 
   /* -------------------------------------------------------------------- AI */

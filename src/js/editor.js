@@ -12,6 +12,10 @@ import 'katex/dist/katex.min.css';
 import { mathAtOffset, mathDefinitions, previewEnvironmentAt } from './live-math.js';
 import { parseChanges, resolvedText, CHANGE_LABELS } from './track-changes.js';
 import { findSnippet } from './math-snippets.js';
+import { commandAt, jumpAt, environmentNamePair, openPackageDoc } from './tex-jump.js';
+import { headingRank } from './section-level.js';
+import { shiftSectionAtCursor } from './structure-edit.js';
+import { toggleBookmark, bookmarksAt } from './bookmarks.js';
 import { tableAt, cellOffset, insertColumn, deleteColumn, moveColumn, insertRow, alignTable } from './table-edit.js';
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.main';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
@@ -213,6 +217,16 @@ function registerLanguages() {
 
   registerFolding();
   registerCompletions();
+  // Renaming \begin{name} renames its \end{name} as you type (and the other way round).
+  monaco.languages.registerLinkedEditingRangeProvider('latex', {
+    provideLinkedEditingRanges(model, position) {
+      if (ctx.state.settings?.editor?.linkedEnvironments === false) return null;
+      const lines = model.getLinesContent();
+      const pair = environmentNamePair(lines, position.lineNumber, position.column);
+      if (!pair) return null;
+      return { ranges: pair.map((r) => new monaco.Range(r.line, r.start, r.line, r.end)), wordPattern: /[A-Za-z@*]*/ };
+    }
+  });
   // Rich previews are rendered by a custom overlay (see buildHoverContent).
 }
 
@@ -1157,6 +1171,7 @@ export class EditorController {
       },
       glyphMargin: false,
       links: true,
+      linkedEditing: true,
       colorDecorators: true,
       selectionHighlight: true,
       occurrencesHighlight: 'singleFile',
@@ -1236,6 +1251,8 @@ export class EditorController {
     if (targetState) this.editor.restoreViewState(targetState);
     const pos = this.editor.getPosition();
     this.lastCursor = pos ? { line: pos.lineNumber, col: pos.column } : { line: 1, col: 1 };
+    // Swapping the model does not fire a cursor event, so the status bar would keep the old file's line.
+    ctx.emit('cursor', this.lastCursor);
     this.editor.updateOptions(this.editorOptions());
     this.syncWrapClass();
     this.refreshMathZones();
@@ -1600,23 +1617,11 @@ export class EditorController {
         if (ctx.vault?.openLinkAt(this.model, e.target.position)) e.event.preventDefault();
         return;
       }
-      const line = this.model.getLineContent(e.target.position.lineNumber);
-      const ref = line.match(/\\(?:ref|eqref|autoref|cref|Cref|pageref)\{([^}]+)\}/);
-      const cite = line.match(/\\(?:cite[a-zA-Z]*|parencite|textcite|autocite)\*?(?:\[[^\]]*\]\s*){0,2}\{([^}]+)\}/);
-      const inc = line.match(/\\(?:input|include)\{([^}]+)\}/);
-      if (ref) {
-        const target = (ctx.state.parsed?.labels || []).find((l) => l.name === ref[1]);
-        if (target) {
-          this.revealLine(target.line, 1, true);
-          e.event.preventDefault();
-        }
-      } else if (cite) {
-        ctx.cmd('insert.cite', cite[1].split(',')[0]);
-      } else if (inc) {
-        const rel = inc[1].trim();
-        const base = ctx.state.project.rootFile ? dirName(ctx.state.project.rootFile) : ctx.state.project.root;
-        const full = resolveRelativePath(base, `${rel}${/\.(tex|ltx)$/.test(rel) ? '' : '.tex'}`);
-        ctx.app.openDocument(full);
+      const model = this.model;
+      const line = model.getLineContent(e.target.position.lineNumber);
+      if (commandAt(line, e.target.position.column)) {
+        e.event.preventDefault();
+        void jumpAt(model, e.target.position, { resolveAsset: (rel) => resolveAsset(rel, model) });
       }
     }
   }
@@ -2053,6 +2058,25 @@ export class EditorController {
         { label: '对齐各列 &', icon: 'wand', onClick: () => this.tableCommand('align') }
       );
     }
+    if (latex) {
+      const line = this.model.getLineContent(pos.lineNumber);
+      const hit = commandAt(line, pos.column);
+      if (hit && /^(?:usepackage|RequirePackage|documentclass)$/.test(hit.cmd) && hit.item) {
+        if (items.length) items.push({ separator: true });
+        items.push({ label: `打开 ${hit.item} 的文档`, icon: 'book', onClick: () => openPackageDoc(hit.item) });
+      }
+      if (headingRank(line) >= 0) {
+        if (items.length) items.push({ separator: true });
+        items.push(
+          { group: '章节' },
+          { label: '升一级（连同子节）', icon: 'arrow-up', onClick: () => { this.editor.setPosition(pos); shiftSectionAtCursor(-1); } },
+          { label: '降一级（连同子节）', icon: 'arrow-down', onClick: () => { this.editor.setPosition(pos); shiftSectionAtCursor(1); } }
+        );
+      }
+    }
+    if (items.length) items.push({ separator: true });
+    const marked = bookmarksAt(ctx.state.activePath).includes(pos.lineNumber);
+    items.push({ label: marked ? '删除这一行的书签' : '给这一行加书签', icon: 'bookmark', key: 'Ctrl+Alt+K', onClick: () => { this.editor.setPosition(pos); toggleBookmark(); } });
     return items;
   }
 
@@ -2353,6 +2377,19 @@ export class EditorController {
       const active=!!formatContext(this.model.getValue(),start,end,command);
       button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));
     }
+  }
+
+  /** Text with $1, $2 … placeholders goes in as a snippet: Tab walks through the placeholders. */
+  insertSnippet(text) {
+    if (!this.editor) return;
+    const body = String(text || '');
+    const snippets = /\$\d/.test(body) ? this.editor.getContribution('snippetController2') : null;
+    if (!snippets) return this.insertText(body);
+    this.editor.focus();
+    // Everything but the placeholders is literal: escape what snippet syntax would read (\\ for a LaTeX row break, $, }).
+    const parts = body.split(/\$(\d+)/);
+    const snippet = parts.map((part, i) => (i % 2 ? '${' + part + '}' : part.replace(/[\\$}]/g, '\\$&'))).join('');
+    snippets.insert(snippet, { undoStopBefore: true, undoStopAfter: true });
   }
 
   insertText(text, { selectOffset } = {}) {

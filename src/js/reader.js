@@ -10,6 +10,7 @@ import { ctx } from './ctx.js';
 import { el, icon, escapeHtml, toast, baseName, joinPath, relPath, isPathInside, openMenu, copyText, clamp, debounce } from './util.js';
 import { PreviewController } from './preview.js';
 import { openVectorPdf } from './pdf-viewer.js';
+import { attachMagnifier } from './pdf-magnifier.js';
 import {
   HIGHLIGHT_COLORS, LITERATURE_FOLDER, colorValue, toPageRects, mergeLineRects, cleanSelectionText,
   hitHighlight, sortHighlights, literatureNoteHeader, excerptMarkdown, appendBlock, newHighlightId
@@ -104,6 +105,7 @@ export class PdfReader extends PreviewController {
     this.q = q;
     this.stage = root.querySelector('.reader-stage');
     this.bindPinchZoom();
+    attachMagnifier(this);
     this.placeholder = root.querySelector('.preview-placeholder');
     this.progress = root.querySelector('.preview-progress');
     this.zoomLabel = q('zoom');

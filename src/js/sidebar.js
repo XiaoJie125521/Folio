@@ -13,14 +13,19 @@ import { buildStructureIndex, readStructureDocuments, sameSource } from './struc
 import { SORT_MODES, treeLabel, sortTreeNodes } from './tree-order.js';
 import { todosIn } from './project-outline.js';
 import { renderExportPanel } from './export-panel.js';
+import { renderSymbolPanel } from './symbol-panel.js';
+import { renderBookmarksPanel, toggleBookmark, clearBookmarks } from './bookmarks.js';
+import { shiftSectionAt, selectSectionAt, moveSection } from './structure-edit.js';
 
 const PANEL_META = {
   files: { title: '文件', en: 'FILES', icon: 'files' },
   outline: { title: '大纲', en: 'OUTLINE', icon: 'outline' },
   math: { title: '数学环境', en: 'MATH', icon: 'functions' },
+  symbols: { title: '数学符号', en: 'SYMBOLS', icon: 'omega' },
   labels: { title: '标签与引用', en: 'LABELS', icon: 'tags' },
   notes: { title: '笔记链接', en: 'LINKS', icon: 'link' },
   search: { title: '全局查找', en: 'SEARCH', icon: 'search' },
+  bookmarks: { title: '书签', en: 'BOOKMARKS', icon: 'bookmark' },
   export: { title: '导出', en: 'EXPORT', icon: 'export' },
   history: { title: '本地历史', en: 'HISTORY', icon: 'history' },
   git: { title: 'Git', en: 'VERSION CONTROL', icon: 'git' },
@@ -60,7 +65,6 @@ export class Sidebar {
     this.panels = {};
     for (const node of $$('.panel', this.body)) this.panels[node.dataset.panel] = node;
 
-    $('#actMoreBtn')?.addEventListener('click', (e) => this.openPanelMenu(e.currentTarget));
     for (const btn of $$('.act-btn[data-panel]')) {
       btn.addEventListener('click', () => {
         if (this.panel === btn.dataset.panel && !$('#sidebar').classList.contains('collapsed')) ctx.cmd('view.toggleSidebar');
@@ -109,25 +113,11 @@ export class Sidebar {
 
   syncActivityButtons() {
     const visible = !$('#sidebar').classList.contains('collapsed');
-    let overflowActive = false;
     for (const btn of $$('.act-btn[data-panel]')) {
       const active = visible && btn.dataset.panel === this.panel;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
-      if (active && btn.hasAttribute('data-overflow')) overflowActive = true;
     }
-    $('#actMoreBtn')?.classList.toggle('active', overflowActive);
-  }
-
-  openPanelMenu(anchor) {
-    const visible = !$('#sidebar').classList.contains('collapsed');
-    const items = $$('.act-btn[data-panel][data-overflow]').map((btn) => ({
-      label: btn.getAttribute('aria-label') || PANEL_META[btn.dataset.panel]?.title || btn.dataset.panel,
-      icon: btn.querySelector('use')?.getAttribute('href')?.replace('#i-', '') || '',
-      checked: visible && this.panel === btn.dataset.panel,
-      onClick: () => this.show(btn.dataset.panel)
-    }));
-    openMenu(anchor, items, { align: 'left', minWidth: 190 });
   }
 
   refreshActions() {
@@ -180,6 +170,15 @@ export class Sidebar {
       case 'export':
         mk('refresh', '重新检测', () => renderExportPanel(this.panels.export));
         break;
+      case 'symbols':
+        mk('pencil', '手写查找符号', () => ctx.dialogs.openSymbols('draw'));
+        break;
+      case 'bookmarks':
+        mk('plus', '给当前行加书签 / 取消', () => toggleBookmark());
+        mk('trash', '清除全部书签', async () => {
+          if (await ctx.dialogs.confirm({ title: '清除全部书签', message: '这个项目的书签都会被清除。', confirmText: '清除', danger: true })) clearBookmarks();
+        });
+        break;
     }
   }
 
@@ -210,6 +209,12 @@ export class Sidebar {
         break;
       case 'export':
         await renderExportPanel(this.panels.export);
+        break;
+      case 'symbols':
+        renderSymbolPanel(this.panels.symbols);
+        break;
+      case 'bookmarks':
+        renderBookmarksPanel(this.panels.bookmarks);
         break;
       case 'history':
         await this.refreshHistory();
@@ -401,6 +406,15 @@ export class Sidebar {
     row.classList.remove('flash');
     void row.offsetWidth;
     row.classList.add('flash');
+  }
+
+  /** Opens the folders above `file`, so its row (and a 主文档 tag on it) can be seen. */
+  expandTo(file) {
+    const root = ctx.state.project.root;
+    if (!file || !isInsideDir(file, root)) return;
+    this.ensureExpanded();
+    for (let dir = parentDir(file); isInsideDir(dir, root); dir = parentDir(dir)) this.expanded.add(dir);
+    this.saveExpanded();
   }
 
   rowFor(path) {
@@ -699,14 +713,7 @@ export class Sidebar {
       { separator: true }
     ];
     if (type === 'file') {
-      items.push({ label: '设为主文档', icon: 'target', checked: isRoot, onClick: async () => {
-        const res = isLive ? await ctx.api.overleaf.liveSetRootDoc(path) : await ctx.api.project.setRootFile(path);
-        if (res && res.ok === false) return toast({ type: 'error', title: '切换主文档失败', body: res.error || '' });
-        ctx.state.project.rootFile = res?.rootFile || path;
-        toast({ type: 'success', title: '主文档已切换', body: baseName(path) });
-        this.renderTree();
-        ctx.cmd('status.refresh');
-      } });
+      if (/\.(tex|ltx)$/i.test(path)) items.push({ label: '设为主文档', icon: 'target', checked: isRoot, onClick: () => ctx.app.setRootDocument(path) });
       items.push({ label: isLive ? '云端编译' : '编译此文件', icon: 'play', onClick: () => ctx.cmd('build.run', { file: path }) });
       items.push({ label: '复制文件名', icon: 'copy', onClick: () => copyText(baseName(path)) });
     }
@@ -883,6 +890,58 @@ export class Sidebar {
     panel.querySelector('.outline-todo-toggle')?.addEventListener('click', () => { this.outlineTodosOnly = !this.outlineTodosOnly; this.renderOutline(); });
     for (const row of $$('.outline-row', panel)) {
       row.addEventListener('click', () => ctx.cmd('editor.goto', { file: row.dataset.file, line: Number(row.dataset.line), flash: true }));
+    }
+    this.bindOutlineEditing(panel);
+  }
+
+  /** Headings of .tex files can be dragged to another place in the same file, and promoted or demoted from a menu. */
+  bindOutlineEditing(panel) {
+    const marks = ['drop-before', 'drop-after'];
+    const clear = () => { for (const r of $$('.outline-row.drop-before, .outline-row.drop-after', panel)) r.classList.remove(...marks); };
+    for (const row of $$('.outline-row:not(.outline-todo)', panel)) {
+      const file = row.dataset.file;
+      const line = Number(row.dataset.line);
+      if (!/\.(tex|ltx)$/i.test(file || '')) continue;
+      row.draggable = true;
+      row.addEventListener('dragstart', (e) => {
+        this.outlineDrag = { file, line };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', row.querySelector('.o-title')?.textContent || '');
+        row.classList.add('dragging');
+      });
+      row.addEventListener('dragend', () => { row.classList.remove('dragging'); this.outlineDrag = null; clear(); });
+      row.addEventListener('dragover', (e) => {
+        const d = this.outlineDrag;
+        if (!d || d.file !== file || d.line === line) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const rect = row.getBoundingClientRect();
+        const after = e.clientY > rect.top + rect.height / 2;
+        clear();
+        row.classList.add(after ? 'drop-after' : 'drop-before');
+      });
+      row.addEventListener('drop', (e) => {
+        const d = this.outlineDrag;
+        if (!d || d.file !== file) return;
+        e.preventDefault();
+        const after = row.classList.contains('drop-after');
+        clear();
+        this.outlineDrag = null;
+        // The line under a row is where the next heading starts, so dropping there goes before it.
+        const rows = $$('.outline-row:not(.outline-todo)', panel).filter((r) => r.dataset.file === file);
+        const next = after ? rows[rows.indexOf(row) + 1] : null;
+        if (next) void moveSection(file, d.line, Number(next.dataset.line), false);
+        else void moveSection(file, d.line, line, after);
+      });
+      row.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        openMenu(row, [
+          { label: '升一级（连同子节）', icon: 'arrow-up', onClick: () => shiftSectionAt(file, line, -1) },
+          { label: '降一级（连同子节）', icon: 'arrow-down', onClick: () => shiftSectionAt(file, line, 1) },
+          { separator: true },
+          { label: '选中整节', icon: 'square-pen', onClick: () => selectSectionAt(file, line) }
+        ]);
+      });
     }
   }
 

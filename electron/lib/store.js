@@ -87,6 +87,8 @@ const DEFAULT_SETTINGS = {
     livePreview: true,
     liveDelay: 900,
     buildOnSave: true,
+    lightAuto: true,
+    draftImages: false,
     autoDetectRoot: true,
     cacheDir: '.latex_cache',
     cleanOnExit: false,

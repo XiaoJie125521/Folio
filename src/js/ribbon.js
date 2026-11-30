@@ -1,7 +1,7 @@
 /** Top ribbon: compile controls, formatting, insertion menus and view toggles. */
 import { ctx } from './ctx.js';
 import { $, $$, icon, escapeHtml, openMenu, toast, baseName } from './util.js';
-import { SIZE_OPTIONS, SYMBOL_GROUPS, toSnippet } from './symbols.js';
+import { SIZE_OPTIONS } from './symbols.js';
 import { CODE_THEMES } from './code-themes.js';
 
 export function createRibbon() {
@@ -104,6 +104,11 @@ export function createRibbon() {
         { separator: true },
         { label: '自动编译', icon: 'eye', checked: s.build.livePreview, key: '自动', onClick: () => ctx.cmd('view.livePreview') },
         { label: '保存时自动编译', icon: 'download', checked: s.build.buildOnSave, onClick: () => ctx.api.settings.set('build.buildOnSave', !s.build.buildOnSave) },
+        { label: '自动编译用轻量模式', icon: 'auto-build', checked: s.build.lightAuto !== false, onClick: () => ctx.api.settings.set('build.lightAuto', s.build.lightAuto === false) },
+        { label: '轻量编译时用草稿图片', icon: 'image', checked: !!s.build.draftImages, onClick: () => ctx.api.settings.set('build.draftImages', !s.build.draftImages) },
+        { separator: true },
+        { label: '轻量编译一次', icon: 'auto-build', onClick: () => ctx.cmd('build.light') },
+        { label: '完整编译', icon: 'play', onClick: () => ctx.cmd('build.run') },
         { separator: true },
         { label: '清理过程文件', icon: 'broom', onClick: () => ctx.cmd('build.clean', false) },
         { label: '清理全部（含 PDF）', icon: 'trash', danger: true, onClick: () => ctx.cmd('build.clean', true) },
@@ -177,12 +182,6 @@ export function createRibbon() {
       { label: '垂直间距 \\vspace{}', icon: 'layers', onClick: () => ctx.editor.insertText('\\vspace{1em}\n') },
       { label: '分页 \\newpage', icon: 'paper', onClick: () => ctx.editor.insertText('\\newpage\n') },
       { label: '段落间距 \\par', icon: 'layers', onClick: () => ctx.editor.insertText('\\par\n') }
-    ],
-    math: () => [
-      { label: '打开数学符号面板…', icon: 'sigma', onClick: () => ctx.dialogs.openSymbols() },
-      { label: '最近使用', icon: 'history', onClick: () => ctx.dialogs.openSymbols('recent') },
-      { separator: true },
-      ...SYMBOL_GROUPS.slice(0, 5).map((g) => ({ label: g.title, icon: 'sigma', onClick: () => ctx.dialogs.openSymbols(g.id) }))
     ],
     env: () => {
       const groups = [

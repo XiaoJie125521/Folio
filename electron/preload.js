@@ -150,7 +150,7 @@ const api = {
     close: () => invoke('project:close'),
     tree: () => invoke('project:tree'),
     assets: () => invoke('project:assets'),
-    setRootFile: (file) => invoke('project:setRootFile', file),
+    setRootFile: (file, opts) => invoke('project:setRootFile', file, opts),
     refreshRoot: () => invoke('project:refreshRoot'),
     onChange: (cb) => on('project:changed', cb),
     onFsChange: (cb) => on('fs:changed', cb)
@@ -219,6 +219,8 @@ const api = {
     packages: (q, limit) => invoke('tex:packages', q, limit),
     fonts: (force) => invoke('tex:fonts', force),
     installPackage: (name) => invoke('tex:installPackage', name),
+    texdoc: (name) => invoke('tex:texdoc', name),
+    flatten: () => invoke('tex:flatten'),
     codeStatus: options => invoke('tex:codeStatus', options),
     prepareCode: options => invoke('tex:prepareCode', options),
     styFiles: () => invoke('tex:styFiles'),
@@ -236,6 +238,8 @@ const api = {
   },
 
   notes: {
+    exportPdf: (opts) => invoke('notes:exportPdf', opts),
+    exportWord: (opts) => invoke('notes:exportWord', opts),
     scan: () => invoke('notes:scan')
   },
 

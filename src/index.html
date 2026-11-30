@@ -119,6 +119,9 @@
         <symbol id="i-assistant" viewBox="0 0 24 24"><rect x="4.5" y="8" width="15" height="11.5" rx="4.5"/><circle cx="12" cy="4.2" r="1.3"/><path d="M12 5.5V8"/><path d="M9.5 12.8v1.6"/><path d="M14.5 12.8v1.6"/><path d="M2.5 12.5v2.5"/><path d="M21.5 12.5v2.5"/></symbol>
         <symbol id="i-translate" viewBox="0 0 24 24"><path d="M4.5 5.5h9"/><path d="M9 3.5v2"/><path d="M11.5 5.5c-.8 3.8-3.4 6.7-7 8.5"/><path d="M6.8 8.8c1.1 2 2.9 3.6 5 4.6"/><path d="M12.5 20.5l4.2-9 4.3 9"/><path d="M14 17.5h5.5"/></symbol>
         <symbol id="i-font-size" viewBox="0 0 24 24"><path d="M15 17l2.6-7.2a.9.9 0 0 1 1.7 0L22 17"/><path d="M15.9 14.5h5.2"/><path d="M2.5 17l4-9.8a.6.6 0 0 1 1.1 0L11.5 17"/><path d="M4 13.5h6"/></symbol>
+        <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.2a.5.5 0 0 1-.8.4L12 16.4l-5.7 4.2a.5.5 0 0 1-.8-.4V5A1.5 1.5 0 0 1 7 3.5z"/></symbol>
+        <symbol id="i-matrix" viewBox="0 0 24 24"><path d="M7.5 4.5h-2a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h2"/><path d="M16.5 4.5h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-2"/><path d="M9.5 9.5h.01M14.5 9.5h.01M9.5 14.5h.01M14.5 14.5h.01" stroke-width="2.8"/></symbol>
+        <symbol id="i-omega" viewBox="0 0 24 24"><path d="M4.5 19.5h4.2v-1.6A6.6 6.6 0 0 1 5.4 12a6.6 6.6 0 0 1 13.2 0 6.6 6.6 0 0 1-3.3 5.9v1.6h4.2"/></symbol>
         <symbol id="i-functions" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M9.5 16.5c1.6 0 2.3-.8 2.3-2.4v-3.9c0-1.7.9-2.8 2.7-2.7"/><path d="M9.5 11.5h4.8"/></symbol>
         <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5.5"/><path d="M6 11.5l6-6 6 6"/></symbol>
         <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v13.5"/><path d="M18 12.5l-6 6-6-6"/></symbol>
@@ -219,7 +222,7 @@
               <button class="btn btn-ghost" data-cmd="insert.table" title="插入表格（三线表 / 长表格）"><svg aria-hidden="true" class="ico"><use href="#i-table" /></svg><span>表格</span></button>
               <button class="btn btn-icon" data-cmd="insert.code" title="插入代码块" aria-label="插入代码块"><svg aria-hidden="true" class="ico"><use href="#i-code" /></svg></button>
               <button class="btn btn-icon" data-cmd="insert.algorithm" title="插入伪代码块" aria-label="插入伪代码块"><svg aria-hidden="true" class="ico"><use href="#i-algorithm" /></svg></button>
-              <button class="btn btn-icon" data-menu="math" title="数学符号面板" aria-label="数学符号面板"><svg aria-hidden="true" class="ico"><use href="#i-sigma" /></svg></button>
+              <button class="btn btn-icon" data-cmd="insert.matrix" title="插入矩阵" aria-label="插入矩阵"><svg aria-hidden="true" class="ico"><use href="#i-matrix" /></svg></button>
               <button class="btn btn-icon" data-cmd="insert.cite" title="插入引用" aria-label="插入引用"><svg aria-hidden="true" class="ico"><use href="#i-book" /></svg></button>
               <button class="btn btn-icon" data-menu="env" title="插入环境" aria-label="插入环境"><svg aria-hidden="true" class="ico"><use href="#i-environment" /></svg></button>
             </div>
@@ -243,14 +246,15 @@
         <nav class="activitybar" id="activitybar" aria-label="侧栏面板">
           <button class="act-btn active" data-panel="files" title="文件浏览器" aria-label="文件浏览器"><svg aria-hidden="true" class="ico"><use href="#i-files" /></svg></button>
           <button class="act-btn" data-panel="outline" title="文档大纲" aria-label="文档大纲"><svg aria-hidden="true" class="ico"><use href="#i-outline" /></svg></button>
-          <button class="act-btn" data-panel="math" data-overflow hidden title="数学环境" aria-label="数学环境"><svg aria-hidden="true" class="ico"><use href="#i-functions" /></svg></button>
-          <button class="act-btn" data-panel="labels" data-overflow hidden title="标签与引用" aria-label="标签与引用"><svg aria-hidden="true" class="ico"><use href="#i-tags" /></svg></button>
+          <button class="act-btn" data-panel="math" title="数学环境" aria-label="数学环境"><svg aria-hidden="true" class="ico"><use href="#i-functions" /></svg></button>
+          <button class="act-btn" data-panel="symbols" title="数学符号" aria-label="数学符号"><svg aria-hidden="true" class="ico"><use href="#i-omega" /></svg></button>
+          <button class="act-btn" data-panel="labels" title="标签与引用" aria-label="标签与引用"><svg aria-hidden="true" class="ico"><use href="#i-tags" /></svg></button>
           <button class="act-btn" data-panel="notes" title="笔记链接" aria-label="笔记链接"><svg aria-hidden="true" class="ico"><use href="#i-link" /></svg></button>
           <button class="act-btn" data-panel="search" title="全局查找" aria-label="全局查找"><svg aria-hidden="true" class="ico"><use href="#i-search" /></svg></button>
-          <button class="act-btn" data-panel="export" title="导出 Word" aria-label="导出"><svg aria-hidden="true" class="ico"><use href="#i-export" /></svg></button>
-          <button class="act-btn" data-panel="history" data-overflow hidden title="历史记录" aria-label="历史记录"><svg aria-hidden="true" class="ico"><use href="#i-history" /></svg></button>
-          <button class="act-btn" data-panel="git" data-overflow hidden title="Git 版本控制" aria-label="Git 版本控制"><svg aria-hidden="true" class="ico"><use href="#i-git" /></svg></button>
-          <button class="act-btn" id="actMoreBtn" title="更多面板：数学环境、标签与引用、历史记录、Git" aria-label="更多面板" aria-haspopup="menu"><svg aria-hidden="true" class="ico"><use href="#i-more" /></svg></button>
+          <button class="act-btn" data-panel="bookmarks" title="书签" aria-label="书签"><svg aria-hidden="true" class="ico"><use href="#i-bookmark" /></svg></button>
+          <button class="act-btn" data-panel="export" title="导出" aria-label="导出"><svg aria-hidden="true" class="ico"><use href="#i-export" /></svg></button>
+          <button class="act-btn" data-panel="history" title="历史记录" aria-label="历史记录"><svg aria-hidden="true" class="ico"><use href="#i-history" /></svg></button>
+          <button class="act-btn" data-panel="git" title="Git 版本控制" aria-label="Git 版本控制"><svg aria-hidden="true" class="ico"><use href="#i-git" /></svg></button>
           <span class="act-spacer"></span>
           <button class="act-btn" data-panel="ai" title="AI 助手" aria-label="AI 助手"><svg aria-hidden="true" class="ico"><use href="#i-assistant" /></svg></button>
         </nav>
@@ -373,7 +377,7 @@
           <button class="sb-item" id="sbProblems" data-cmd="build.toggleProblems">
             <svg aria-hidden="true" class="ico"><use href="#i-alert" /></svg><span id="sbProblemsText">0 个问题</span>
           </button>
-          <span class="sb-item" id="sbStats">0 字 · 0 词</span>
+          <button class="sb-item" id="sbStats" data-cmd="tools.wordCount" title="点击查看字数统计">0 字 · 0 词</button>
           <span class="sb-item sb-sel-stats" id="sbSelectionStats" hidden></span>
         </div>
         <div class="sb-right">

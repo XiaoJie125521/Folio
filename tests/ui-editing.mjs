@@ -152,7 +152,14 @@ export default async function (helpers) {
   assert.match(await evalJs('document.querySelector("#updateRow .setting-desc").textContent'),/当前版本 \d+\.\d+\.\d+/);
   assert.ok(await evalJs('!!document.querySelector(\'.update-card .switch[data-setting="general.autoUpdate"].on\')'),'automatic checks are on by default');
   await shot('.capture/settings-update.png');
+  // The close button in the corner is the only way out: no footer button that just closes.
+  assert.equal(await evalJs('document.querySelectorAll(".settings-modal .modal-foot button").length'),0,'settings footer has no close-only button');
   await evalJs('window.__folio.settingsUI.close()');
+  await evalJs('window.__folio.dialogs.openAbout()');
+  await until('!!document.querySelector("#modalLayer .modal .modal-close")');
+  assert.equal(await evalJs('document.querySelector("#modalLayer .modal .modal-foot")'),null,'About has no footer close button');
+  await evalJs('document.querySelector("#modalLayer .modal .modal-close").click()');
+  await until('!document.querySelector("#modalLayer .modal")');
 
   // An idle window must not loop any animation: the hidden build progress bar once kept
   // sliding behind opacity 0 and held a CPU core about 15% busy. While busy it still moves,

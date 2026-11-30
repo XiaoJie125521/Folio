@@ -189,6 +189,8 @@ export function createSettingsUI() {
         ${switchRow('build.livePreview', '自动编译（Auto Build）', '停止输入后自动增量编译并刷新 PDF')}
         ${inputRow('build.liveDelay', '实时触发延迟（ms）', '默认 900ms', { type: 'number', width: 110 })}
         ${switchRow('build.buildOnSave', '保存时自动编译', '')}
+        ${switchRow('build.lightAuto', '自动编译用轻量模式', '只跑一遍引擎，不跑 BibTeX/Biber，编号和参考文献沿用上次完整编译；点「编译」按钮仍是完整编译')}
+        ${switchRow('build.draftImages', '轻量编译时用草稿图片', '图片画成同样大小的方框，图多的文档快很多；完整编译不受影响')}
         ${switchRow('build.autoDetectRoot', '自动识别主文档', '在子文件中编译时自动从含 \\documentclass 的主文档发起')}
       </div>
       ${group('过程文件与清理')}
@@ -1070,15 +1072,12 @@ export function createSettingsUI() {
         </div>
         <div class="modal-foot">
           <span class="field-hint">${icon('shield')} 所有设置保存在本机 · 修改即时生效</span>
-          <span class="spacer"></span>
-          <button class="btn btn-sm" id="settingsClose">完成</button>
         </div>
       </div>`;
     layer.classList.add('open');
     const root = layer.querySelector('.settings-modal');
     wrap = { root };
     root.querySelector('.modal-close').addEventListener('click', closeSettings);
-    root.querySelector('#settingsClose').addEventListener('click', closeSettings);
     layer.querySelector('.modal-backdrop').addEventListener('click', closeSettings);
     document.addEventListener('keydown', escHandler);
     render();

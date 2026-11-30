@@ -3,6 +3,7 @@
  * File system operations, project discovery and file watching.
  */
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const fsp = fs.promises;
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
@@ -94,10 +95,14 @@ class ProjectService extends EventEmitter {
     const stat = await fsp.stat(rootPath).catch(() => null);
     if (!stat) throw new Error('目录不存在：' + rootPath);
     const root = stat.isDirectory() ? rootPath : path.dirname(rootPath);
-    const rootFile = await this.detectRootFile(root);
+    let rootFile = await this.detectRootFile(root);
+    // A main document the user picked by hand wins over the guess, while it still exists.
+    const picked = await this.pickedRootFile(root);
+    if (picked) rootFile = picked;
     if (this.revision !== revision) return { cancelled: true };
     this.root = root;
     this.rootFile = rootFile;
+    this.rootPinned = Boolean(picked);
     this.pushRecent(this.root);
     this.startWatch();
     this.emit('opened', { root: this.root, rootFile: this.rootFile });
@@ -109,6 +114,41 @@ class ProjectService extends EventEmitter {
     this.stopWatch();
     this.root = '';
     this.rootFile = '';
+    this.rootPinned = false;
+  }
+
+  /** Store key for the main document picked by hand in the project folder `root`. */
+  pickKey(root = this.root) {
+    // Windows paths are case-insensitive: C:\Proj and c:\proj are one folder.
+    const resolved = path.resolve(root);
+    const id = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    return 'project.rootPick.' + crypto.createHash('sha1').update(id).digest('hex').slice(0, 16);
+  }
+
+  async pickedRootFile(root) {
+    const rel = this.store?.get?.(this.pickKey(root));
+    if (typeof rel !== 'string' || !rel) return '';
+    const full = path.resolve(root, rel);
+    const inside = path.relative(root, full);
+    if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) return '';
+    const stat = await fsp.stat(full).catch(() => null);
+    return stat?.isFile() ? full : '';
+  }
+
+  /** `file` becomes the main document; `pinned` (picked by hand) also keeps it for the next open. */
+  setRootFile(file, pinned = false) {
+    this.rootFile = file;
+    if (!pinned) return;
+    this.rootPinned = true;
+    if (this.root) this.store?.set?.(this.pickKey(), path.relative(this.root, file).split(path.sep).join('/'));
+  }
+
+  /** Back to guessing the main document. */
+  async unpinRootFile() {
+    this.rootPinned = false;
+    if (this.root) this.store?.set?.(this.pickKey(), '');
+    this.rootFile = await this.detectRootFile();
+    return this.rootFile;
   }
 
   info() {
@@ -117,6 +157,7 @@ class ProjectService extends EventEmitter {
       root: this.root,
       name: this.root ? path.basename(this.root) : '',
       rootFile: this.rootFile,
+      rootPinned: Boolean(this.rootPinned),
       recent: this.recent()
     };
   }
@@ -345,7 +386,7 @@ class ProjectService extends EventEmitter {
     const bib = [];
     const all = [];
     const walk = async (dir, depth) => {
-      if (depth > 5 || all.length > 4000) return;
+      if (depth > 12 || all.length > 4000) return;
       let entries = [];
       try {
         entries = await fsp.readdir(dir, { withFileTypes: true });
@@ -355,7 +396,7 @@ class ProjectService extends EventEmitter {
       for (const e of entries) {
         if (IGNORED_DIRS.has(e.name)) continue;
         const full = path.join(dir, e.name);
-        if (e.isDirectory()) await walk(full, depth + 1);
+        if (e.isDirectory()) { if (!e.name.startsWith('.')) await walk(full, depth + 1); }
         else {
           const rel = path.relative(this.root, full).split(path.sep).join('/');
           all.push(rel);

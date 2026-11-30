@@ -47,7 +47,11 @@ const CALLOUT_ICONS = {
 
 const attr = (value) => escapeHtml(String(value ?? ''));
 
+// While a note is rendered for Word, math stays TeX for pandoc to turn into Word equations.
+let texMath = false;
+
 function renderTex(tex, displayMode) {
+  if (texMath) return `<span class="math ${displayMode ? 'display' : 'inline'}" data-tex="${attr(tex)}">${escapeHtml(tex)}</span>`;
   try {
     return katex.renderToString(tex, { displayMode, throwOnError: false, strict: 'ignore', trust: false, output: 'html' });
   } catch {
@@ -338,6 +342,16 @@ function renderProperties(data, o) {
 }
 
 export function renderMarkdown(src, opts = {}) {
+  const outer = texMath;
+  if (opts.texMath) texMath = true;
+  try {
+    return renderNote(src, opts);
+  } finally {
+    texMath = outer;
+  }
+}
+
+function renderNote(src, opts) {
   const o = { ...opts, depth: opts.depth || 0 };
   // citeLookup(key) → .bib entry: [@key] citations, numbered, with a reference list at the end.
   const ownsCitations = !o.citations && typeof o.citeLookup === 'function';

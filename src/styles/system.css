@@ -418,8 +418,6 @@ kbd { background: var(--field); border: 0; box-shadow: none; border-radius: var(
 
 /* settings footer: hint on one line, "完成" is the default (accent) button */
 .modal-foot .field-hint { display: inline-flex; align-items: center; gap: 6px; }
-#settingsClose { min-width: 72px; background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-#settingsClose:hover { background: color-mix(in srgb, var(--accent) 88%, #000); color: var(--accent-ink); }
 
 /* empty preview: the one action is a tinted button, not bare text */
 .preview-placeholder .btn { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
