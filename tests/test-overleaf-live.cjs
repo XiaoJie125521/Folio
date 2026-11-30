@@ -307,6 +307,24 @@ const {
     assert.deepEqual(inv, { ok: true, file: `${overleafRoot(projectId)}/sections/intro.tex`, line: 42, column: 5 });
     assert.ok(httpCalls.some((c) => c.route.includes('/sync/pdf?') && c.route.includes('buildId=b-42') && c.route.includes('editorId=') && c.route.includes('h=72.50') && c.route.includes('v=210.25')));
 
+    // Compiling another .tex document builds that one, without changing the project's main document
+    const sectionPath = `${overleafRoot(projectId)}/sections/intro.tex`;
+    const before = httpCalls.length;
+    const other = await manager.compile({ file: sectionPath });
+    const otherBody = JSON.parse(httpCalls[before].options.body);
+    assert.equal(otherBody.rootDoc_id, secDocId);
+    assert.equal(otherBody.rootResourcePath, 'sections/intro.tex');
+    assert.equal(other.rootFile, sectionPath);
+    assert.equal(manager.rootFile, `${overleafRoot(projectId)}/main.tex`);
+    assert.ok(!httpCalls.slice(before).some((c) => c.route.includes('/settings')));
+    // A folder or unknown path falls back to the main document; so does a compile with no file.
+    for (const file of [`${overleafRoot(projectId)}/sections`, `${overleafRoot(projectId)}/missing.tex`, '']) {
+      const at = httpCalls.length;
+      const res = await manager.compile({ file });
+      assert.equal(JSON.parse(httpCalls[at].options.body).rootDoc_id, mainDocId);
+      assert.equal(res.rootFile, `${overleafRoot(projectId)}/main.tex`);
+    }
+
     // Rate-limited compile status
     compileStatus = 'too-recently-compiled';
     const throttled = await manager.compile();

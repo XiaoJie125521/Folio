@@ -597,7 +597,7 @@ export class Sidebar {
         const isDir = node.type === 'dir';
         const expanded = this.expanded.has(node.path) || (this.filter && isDir);
         const active = !isDir && node.path === ctx.state.activePath;
-        const isRoot = !isDir && node.path === ctx.state.project.rootFile;
+        const isRoot = !isDir && node.path === (ctx.app.mainDocument?.() || ctx.state.project.rootFile);
         const dirty = ctx.state.docs.get(node.path)?.dirty;
         const label = treeLabel(node);
         const badge = isRoot ? '<span class="tree-tag" title="主文档">主文档</span>' : label.ext ? `<span class="tree-ext">${escapeHtml(label.ext)}</span>` : '';
@@ -706,7 +706,7 @@ export class Sidebar {
   }
 
   fileContextMenu(e, path, type) {
-    const isRoot = path === ctx.state.project.rootFile;
+    const isRoot = path === (ctx.app.mainDocument?.() || ctx.state.project.rootFile);
     const isLive = Boolean(ctx.state.overleafLive?.active);
     const items = [
       { label: type === 'dir' ? '展开' : '打开', icon: 'file', onClick: () => (type === 'dir' ? (this.expandDir(path), this.renderTree()) : ctx.app.openDocument(path)) },

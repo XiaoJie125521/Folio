@@ -1008,7 +1008,7 @@ async function openTarget(file){
   const same=(a,b)=>String(a||'').replace(/\\/g,'/').toLowerCase()===String(b||'').replace(/\\/g,'/').toLowerCase();
   if(!same(target.root,ctx.state.project.root)){if(!await openProject(target.root))return;}
   if(target.rootFile&&!same(target.rootFile,ctx.state.project.rootFile)){
-    resetProjectPreview();await api.project.setRootFile(target.rootFile);ctx.state.project.rootFile=target.rootFile;$('#sbRootName').textContent=baseName(target.rootFile);previewSuspended=false;void openPreviewOnLoad();
+    resetProjectPreview();await api.project.setRootFile(target.rootFile);ctx.state.project.rootFile=target.rootFile;ctx.state.project.mainFile='';$('#sbRootName').textContent=baseName(target.rootFile);previewSuspended=false;void openPreviewOnLoad();
   }
   if(target.file)await openDocument(target.file);
 }
@@ -1373,18 +1373,20 @@ async function setRootDocument(file, { build = true } = {}) {
   const res = isLive ? await api.overleaf.liveSetRootDoc(file) : await api.project.setRootFile(file, { pinned: true });
   if (res && res.ok === false) { toast({ type: 'error', title: '切换主文档失败', body: res.error || '' }); return false; }
   const next = res?.rootFile || file;
-  const changed = next !== ctx.state.project.rootFile;
+  const changed = !samePath(next, ctx.state.project.rootFile);
   // The old document's PDF and problems belong to it; show the new one's last PDF meanwhile.
   if (changed && !isLive) resetProjectPreview();
   ctx.state.project.rootFile = next;
-  // Picked by hand: builds keep to it instead of switching to whichever complete .tex is open.
+  ctx.state.project.mainFile = '';
+  // Picked by hand: kept across restarts instead of being guessed again.
   ctx.state.project.rootPinned = true;
   $('#sbRootName').textContent = baseName(next);
   ctx.sidebar?.expandTo?.(next);
   ctx.sidebar?.renderTree?.();
   if (changed && !isLive) { previewSuspended = false; await loadCachedPreview(previewGeneration); }
   toast({ type: 'success', title: '主文档已切换', body: isLive ? baseName(next) : relPath(ctx.state.project.root, next) || baseName(next) });
-  if (build) ctx.cmd('build.run');
+  // Build the new main document itself, even while another complete .tex is the open file.
+  if (build) ctx.cmd('build.run', { file: next });
   return true;
 }
 
@@ -1402,7 +1404,7 @@ async function chooseRootFile() {
   const items = files.map((f) => ({
     label: f,
     icon: 'paper',
-    checked: samePath(ctx.state.project.rootFile, fullFor(f)),
+    checked: samePath(mainDocument(), fullFor(f)),
     onClick: () => setRootDocument(fullFor(f))
   }));
   openMenu($('#sbRootFile'), [{ group: '编译主文档（含 \\documentclass）' }, ...items], { align: 'left', minWidth: 280 });
@@ -1923,14 +1925,15 @@ async function openPreviewOnLoad(generation = previewGeneration) {
  * document of its own (or names one with `% !TeX root`); otherwise the project's main document.
  */
 async function compileTarget(opts = {}) {
-  const root = ctx.state.project.rootFile || '';
-  // A main document picked by hand stays; 编译此文件 (opts.file) still builds another one.
-  if (root && ctx.state.project.rootPinned && !opts.file) return root;
+  // Files that are not documents of their own (chapters, preambles) go to the main document,
+  // even right after a build of another complete .tex made that one the preview's document.
+  const root = mainDocument();
+  const live = Boolean(ctx.state.overleafLive?.active);
   const want = opts.file || ctx.state.activePath || '';
   if (!/\.(tex|ltx)$/i.test(want) || !isPathInside(want, ctx.state.project.root)) return root;
   if (samePath(want, root)) return root;
   const doc = ctx.state.docs.get(want);
-  const text = doc?.model ? doc.model.getValue() : ((await api.fs.read(want).catch(() => null))?.text || '');
+  const text = doc?.model ? doc.model.getValue() : live ? '' : ((await api.fs.read(want).catch(() => null))?.text || '');
   const named = texRoot(text);
   if (named) {
     // Build the path with the open file's own separator, so a Windows path stays C:\…\main.tex.
@@ -1944,22 +1947,35 @@ async function compileTarget(opts = {}) {
     const full = lead + parts.join(sep);
     // `% !TeX root = ../Main.tex` that names the current main document (any case or slash style) is not a switch.
     if (samePath(full, root)) return root;
+    if (!isPathInside(full, ctx.state.project.root)) return root;
+    if (live) return (ctx.state.assets.tex || []).some((f) => samePath(`${ctx.state.project.root}/${f}`, full)) ? full : root;
     const st = await api.fs.stat(full).catch(() => null);
-    return st?.ok && !st.dir && isPathInside(full, ctx.state.project.root) ? full : root;
+    return st?.ok && !st.dir ? full : root;
   }
   return isStandaloneDocument(text) ? want : root;
 }
 
-/** Make `file` the project's main document before building it, and show its last PDF meanwhile. */
+/**
+ * Builds and previews `file` instead of the current document, and shows its last PDF meanwhile.
+ * The main document stays what it was: the status bar and the file tree keep showing it, and
+ * builds from files that are not documents of their own go back to it.
+ */
 async function switchRootForBuild(file) {
+  const main = mainDocument();
   resetProjectPreview();
   await api.project.setRootFile(file);
   ctx.state.project.rootFile = file;
-  $('#sbRootName').textContent = baseName(file);
+  ctx.state.project.mainFile = samePath(file, main) ? '' : main;
+  $('#sbRootName').textContent = baseName(mainDocument());
   ctx.sidebar.renderTree?.();
   previewSuspended = false;
   await loadCachedPreview(previewGeneration);
-  toast({ type: 'info', title: '编译当前文档', body: `主文档已切换为 ${baseName(file)}`, timeout: 2200 });
+  if (ctx.state.project.mainFile) toast({ type: 'info', title: `编译 ${baseName(file)}`, body: `它是独立的完整文档；主文档仍是 ${baseName(main)}`, timeout: 2600 });
+}
+
+/** The project's main document, which may differ from the document last built and previewed. */
+function mainDocument() {
+  return ctx.state.project.mainFile || ctx.state.project.rootFile || '';
 }
 
 async function runBuild(opts = {}) {
@@ -1973,7 +1989,10 @@ async function runBuild(opts = {}) {
       ctx.state.log = '';
       setBuildStatus('building', 'Overleaf 云端编译中…');
       ctx.preview.setBusy(true);
+      // A complete document of its own is built as it is, without changing the project's main document on Overleaf.
+      const target = await compileTarget(opts).catch(() => '');
       const res = await api.overleaf.liveCompile({
+        file: target || undefined,
         stopOnFirstError: Boolean(ctx.state.overleafLive?.stopOnFirstError),
         retryOnThrottle: Boolean(opts.retryOnThrottle)
       });
@@ -1982,7 +2001,8 @@ async function runBuild(opts = {}) {
       handleBuildDone({
         ...res,
         ok: Boolean(res?.ok),
-        rootFile: res?.rootFile || ctx.state.project.rootFile,
+        rootFile: ctx.state.project.rootFile,
+        builtFile: res?.rootFile || target || ctx.state.project.rootFile,
         live: Boolean(opts.background)
       });
     } catch (err) {
@@ -2111,16 +2131,19 @@ function handleBuildDone(result) {
   ctx.state.build.result = result;
   ctx.state.build.state = result.ok ? 'ok' : 'error';
   ctx.state.problems = [...(result.problems || [])];
-  if(!result.ok&&!ctx.state.problems.some(p=>p.severity==='error'))ctx.state.problems.push({severity:'error',file:result.rootFile||ctx.state.project.rootFile,line:0,message:result.error||'编译未成功，请查看原始日志末尾',source:'folio'});
+  if(!result.ok&&!ctx.state.problems.some(p=>p.severity==='error'))ctx.state.problems.push({severity:'error',file:result.builtFile||result.rootFile||ctx.state.project.rootFile,line:0,message:result.error||'编译未成功，请查看原始日志末尾',source:'folio'});
   const errorCount=ctx.state.problems.filter(p=>p.severity==='error').length;
   if(!result.ok)ctx.state.log+='\n— 本次失败的日志末尾 —\n'+(result.transcriptTail||result.error||'未收到排版日志，请检查引擎与文件写入权限。')+'\n';
   ctx.preview.setBusy(false);
-  setBuildStatus(result.ok ? 'ok' : 'error', result.cached ? '已加载 PDF' : result.ok ? `${result.light ? '轻量编译' : '编译'}成功${result.draft ? '（草稿图片）' : ''} · ${(result.duration / 1000).toFixed(1)}s` : `编译失败 · ${errorCount} 个错误`);
+  // Name the document when the build was not the main document, so the PDF shown is never a guess.
+  const built = result.builtFile || result.rootFile || '';
+  const which = built && !samePath(built, mainDocument()) ? ` · ${baseName(built)}` : '';
+  setBuildStatus(result.ok ? 'ok' : 'error', result.cached ? `已加载 PDF${which}` : result.ok ? `${result.light ? '轻量编译' : '编译'}成功${result.draft ? '（草稿图片）' : ''}${which} · ${(result.duration / 1000).toFixed(1)}s` : `编译失败${which} · ${errorCount} 个错误`);
   lastPages = result.pages || [];
   if (ctx.state.previewMode !== 'markdown') {
     if(result.ok&&result.pdf){
       ctx.state.externalPdf='';
-      void ctx.preview.openPdf(result.previewPdf||result.pdf,{identity:ctx.state.project.rootFile,at:result.at||Date.now()});
+      void ctx.preview.openPdf(result.previewPdf||result.pdf,{identity:result.builtFile||ctx.state.project.rootFile,at:result.at||Date.now()});
     }
     else if (result.ok&&result.pages?.length) ctx.preview.render(result.pages, { keepZoom: true });
     else if(!result.ok&&ctx.preview.currentPdf())ctx.preview.hidePlaceholder();
@@ -2309,7 +2332,7 @@ function updateStats() {
     statsEl.textContent = `${st.cjk} 汉字 · ${st.words} 词 · ${st.formulas} 公式`;
     updateSelectionStats();
   }, 150);
-  const rootName = ctx.state.project.rootFile ? baseName(ctx.state.project.rootFile) : '未识别主文档';
+  const rootName = mainDocument() ? baseName(mainDocument()) : '未识别主文档';
   $('#sbRootName').textContent = rootName;
   $('#sbSpaces').textContent = `空格: ${ctx.state.settings.editor.indentSize || 2}`;
 }
@@ -2901,7 +2924,7 @@ ctx.app = {
   toggleRibbon,
   refreshRootFile: async () => {
     const res = await api.project.refreshRoot();
-    if (res.ok) ctx.state.project.rootPinned = false;
+    if (res.ok) { ctx.state.project.rootPinned = false; ctx.state.project.mainFile = ''; }
     if (res.ok && res.rootFile) {
       ctx.state.project.rootFile = res.rootFile;
       $('#sbRootName').textContent = baseName(res.rootFile);
@@ -2923,6 +2946,7 @@ ctx.app = {
   cycleTab,
   runBuild,
   setRootDocument,
+  mainDocument,
   loadCachedPreview,
   stopBuild,
   cleanBuild,
@@ -3008,7 +3032,7 @@ ctx.app = {
   loadPackages,
   applyAppRefresh: () => {},
   appRefreshRootLabel: () => {
-    $('#sbRootName').textContent = ctx.state.project.rootFile ? baseName(ctx.state.project.rootFile) : '未识别主文档';
+    $('#sbRootName').textContent = mainDocument() ? baseName(mainDocument()) : '未识别主文档';
   }
 };
 

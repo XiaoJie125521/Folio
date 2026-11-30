@@ -390,6 +390,7 @@ class OverleafLiveManager {
     this.idToEntity = new Map();
     this.assets = { tex: [], images: [], bib: [], all: [] };
     this.rootFile = '';
+    this.buildRoot = '';
     this.docs = new Map(); // docId -> OTClient
     this.docTextCache = new Map(); // docId -> cached decoded text for project-wide search/structure
     this._pendingDocReads = new Map(); // docId -> Promise<string>
@@ -634,6 +635,7 @@ class OverleafLiveManager {
     this.idToEntity.clear();
     this.assets = { tex: [], images: [], bib: [], all: [] };
     this.rootFile = '';
+    this.buildRoot = '';
     this.docs.clear();
     this.docTextCache.clear();
     this.users.clear();
@@ -660,7 +662,7 @@ class OverleafLiveManager {
   resolveVirtualPath(rawFile) {
     if (!this.projectId) return '';
     const rel = this._normalizeRelPath(rawFile);
-    if (!rel) return this.rootFile || '';
+    if (!rel) return this.buildRoot || this.rootFile || '';
     const exact = `${overleafRoot(this.projectId)}/${rel}`;
     if (this.pathToEntity.has(exact)) return exact;
     const lower = exact.toLowerCase();
@@ -689,7 +691,11 @@ class OverleafLiveManager {
     return u.pathname + u.search;
   }
 
-  async compile({ stopOnFirstError = false, retryOnThrottle = false } = {}) {
+  /**
+   * Compiles the project's main document, or `file` when it names another .tex document: that one
+   * is built as its own root for this compile only, leaving the project's main document setting alone.
+   */
+  async compile({ file = '', stopOnFirstError = false, retryOnThrottle = false } = {}) {
     if (!this.active) throw new Error('尚未连接 Overleaf 实时项目');
     if (!this.session || typeof this.session.request !== 'function') throw new Error('Overleaf 网络会话不可用');
     if (!this.csrf) throw new Error('缺少 Overleaf CSRF 令牌，请重新连接项目');
@@ -698,9 +704,13 @@ class OverleafLiveManager {
     this.compiling = true;
     const started = Date.now();
     try {
-      const rootEntity = this.pathToEntity.get(this.rootFile) || (this.project?.rootDoc_id ? this.idToEntity.get(this.project.rootDoc_id) : null);
+      const asked = file ? this.pathToEntity.get(file) : null;
+      const rootEntity = (asked?.entityType === 'doc' ? asked : null) || this.pathToEntity.get(this.rootFile) || (this.project?.rootDoc_id ? this.idToEntity.get(this.project.rootDoc_id) : null);
       const rootDocId = rootEntity?.id || this.project?.rootDoc_id || undefined;
       const rootResourcePath = rootEntity?.rel || this._normalizeRelPath(this.rootFile) || undefined;
+      // SyncTeX and log paths of this build are relative to the document it typeset.
+      const builtRoot = rootEntity?.path || this.rootFile;
+      this.buildRoot = builtRoot;
       this.editorId ||= crypto.randomUUID();
       const body = {
         check: 'silent',
@@ -757,10 +767,10 @@ class OverleafLiveManager {
       }
 
       const parseLog = this._getLogParser();
-      const rawProblems = logText ? parseLog(logText, { rootFile: this.rootFile }) : [];
+      const rawProblems = logText ? parseLog(logText, { rootFile: builtRoot }) : [];
       const problems = rawProblems.map((p) => ({
         ...p,
-        file: p.file ? this.resolveVirtualPath(p.file) : this.rootFile
+        file: p.file ? this.resolveVirtualPath(p.file) : builtRoot
       }));
 
       let pdfPath = '';
@@ -806,7 +816,7 @@ class OverleafLiveManager {
         transcriptTail,
         problems,
         duration,
-        rootFile: this.rootFile,
+        rootFile: builtRoot,
         buildId: this.lastBuildId,
         at: Date.now(),
         ...(ok ? {} : { error: pdfDownloadError ? `PDF 下载失败：${pdfDownloadError}` : (statusMessages[status] || 'Overleaf 云端编译未生成 PDF') })
@@ -833,9 +843,10 @@ class OverleafLiveManager {
   async synctexForward(fileOrPath, line, column = 1) {
     if (!this.active) throw new Error('尚未连接 Overleaf 实时项目');
     if (!this.session) throw new Error('Overleaf 网络会话不可用');
-    let rel = this._normalizeRelPath(fileOrPath || this.rootFile);
+    const builtRoot = this.buildRoot || this.rootFile;
+    let rel = this._normalizeRelPath(fileOrPath || builtRoot);
     if (!rel) throw new Error('无法识别当前文件路径');
-    const rootRel = this._normalizeRelPath(this.rootFile);
+    const rootRel = this._normalizeRelPath(builtRoot);
     const rootSlash = rootRel.lastIndexOf('/');
     if (rootSlash > 0) {
       const rootDir = rootRel.slice(0, rootSlash);
