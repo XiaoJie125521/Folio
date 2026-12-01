@@ -264,7 +264,8 @@ const {
         }
         if (route.startsWith(`/project/${projectId}/sync/code`)) {
           return new Response(JSON.stringify({
-            pdf: [{ page: 2, h: 72.5, v: 210.25, width: 320, height: 14 }]
+            // A paragraph over two lines, listed bottom line first and once more as a duplicate.
+            pdf: [{ page: 2, h: 72.5, v: 224.25, width: 320, height: 14 }, { page: 2, h: 72.5, v: 210.25, width: 320, height: 14 }, { page: 2, h: 72.5, v: 224.25, width: 320, height: 14 }]
           }), { headers: { 'content-type': 'application/json' } });
         }
         if (route.startsWith(`/project/${projectId}/sync/pdf`)) {
@@ -299,7 +300,11 @@ const {
 
     // Forward SyncTeX
     const fwd = await manager.synctexForward(`${overleafRoot(projectId)}/sections/intro.tex`, 12, 1);
-    assert.deepEqual(fwd, { ok: true, page: 2, x: 72.5, y: 210.25, width: 320, height: 14 });
+    // v is the baseline: each box's top is v - height; boxes come back top line first.
+    assert.deepEqual(fwd, {
+      ok: true, page: 2, x: 72.5, y: 196.25, width: 320, height: 14,
+      boxes: [{ page: 2, left: 72.5, top: 196.25, width: 320, height: 14 }, { page: 2, left: 72.5, top: 210.25, width: 320, height: 14 }]
+    });
     assert.ok(httpCalls.some((c) => c.route.includes('/sync/code?') && c.route.includes('file=sections%2Fintro.tex') && c.route.includes('buildId=b-42') && c.route.includes('editorId=') && c.route.includes('clsiserverid=clsi-9')));
 
     // Inverse SyncTeX

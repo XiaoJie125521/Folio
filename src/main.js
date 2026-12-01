@@ -41,6 +41,7 @@ import { normalizeAccent, accentInk } from './js/apple-look.js';
 import { effectLevel, initPointerLight } from './js/effects.js';
 import { countTex } from './js/tex-count.js';
 import { explainProblem, preambleOf, packageInsertLine, loadsPackage } from './js/tex-explain.js';
+import { mapLine } from './js/line-map.js';
 import {
   $, $$, el, icon, escapeHtml, toast, joinPath, baseName, extOf, relPath, isPathInside, samePath, debounce, clamp, textStats, formatBytes, copyText, openMenu, openPopover, fileIcon } from './js/util.js';
 
@@ -49,6 +50,9 @@ ctx.api = api;
 
 let info = null;
 let mdMode = false;
+// Source texts the PDF on screen was compiled from (see mapSyncLine).
+let syncTexts = new Map();
+let pendingSyncTexts = null;
 let autosaveTimers = new Map();
 let liveTimer = null;
 let problemsTab = 'all';
@@ -88,7 +92,7 @@ async function bootPdfPopout() {
 
   api.pdf.onPopoutUpdate?.((payload) => { void applyPdfPayload(payload); });
   api.pdf.onPopoutFlash?.((target) => {
-    if (target?.page) ctx.preview.flashAt(target.page, target.x, target.y, target.height || 12, target.width || 0);
+    if (target?.page) ctx.preview.flashAt(target.page, target.x, target.y, target.height || 12, target.width || 0, target.boxes);
   });
   api.settings.onChange?.((next) => {
     ctx.state.settings = next;
@@ -919,6 +923,8 @@ const refreshOutlineSoon = debounce(() => { void refreshOutlineNow(); }, 350);
 let previewGeneration = 0;
 let previewSuspended = false;
 function resetProjectPreview() {
+  syncTexts = new Map();
+  pendingSyncTexts = null;
   previewGeneration++;
   previewSuspended = true;
   ctx.state.build.running = false;
@@ -1992,6 +1998,7 @@ async function runBuild(opts = {}) {
       ctx.preview.setBusy(true);
       // A complete document of its own is built as it is, without changing the project's main document on Overleaf.
       const target = await compileTarget(opts).catch(() => '');
+      pendingSyncTexts = openSourceTexts();
       const res = await api.overleaf.liveCompile({
         file: target || undefined,
         stopOnFirstError: Boolean(ctx.state.overleafLive?.stopOnFirstError),
@@ -2044,6 +2051,7 @@ async function runBuild(opts = {}) {
     ctx.preview.setBusy(true);
     const auto = !!(opts.live || opts.background);
     const light = opts.light ?? (auto && ctx.state.settings.build.lightAuto !== false);
+    pendingSyncTexts = openSourceTexts();
     const res = await api.build.run({ file: ctx.state.project.rootFile || ctx.state.activePath, live: !!opts.live, background: !!opts.background, light, draft: light && !!ctx.state.settings.build.draftImages });
     if (generation !== previewGeneration) return;
     if (res?.needsProjectBuild) {
@@ -2146,6 +2154,11 @@ function handleBuildDone(result) {
   const which = built && !samePath(built, mainDocument()) ? ` · ${baseName(built)}` : '';
   setBuildStatus(result.ok ? 'ok' : 'error', result.cached ? `已加载 PDF${which}` : result.ok ? `${result.light ? '轻量编译' : '编译'}成功${result.draft ? '（草稿图片）' : ''}${which} · ${(result.duration / 1000).toFixed(1)}s` : `编译失败${which} · ${errorCount} 个错误`);
   lastPages = result.pages || [];
+  // The PDF now on screen was typeset from these texts: SyncTeX line numbers refer to them.
+  if (result.ok && (result.pdf || result.pages?.length)) {
+    syncTexts = result.cached ? new Map() : (pendingSyncTexts || new Map());
+    pendingSyncTexts = null;
+  }
   if (ctx.state.previewMode !== 'markdown') {
     if(result.ok&&result.pdf){
       ctx.state.externalPdf='';
@@ -2379,6 +2392,42 @@ async function applyProblemFix(p, fix) {
   ctx.cmd('build.run');
 }
 
+/* ------------------------------------------------------- SyncTeX line drift */
+// SyncTeX records the line numbers of the text that was compiled. After further edits the PDF on
+// screen still refers to those lines, so jumps in either direction go through a line diff between
+// the compiled text and the text now in the editor.
+
+/** The open source documents' texts, which a build about to start will typeset. */
+function openSourceTexts() {
+  const texts = new Map();
+  for (const [path, doc] of ctx.state.docs) {
+    if (doc?.model && /\.(tex|ltx|sty|cls)$/i.test(path)) texts.set(path, doc.model.getValue());
+  }
+  return texts;
+}
+
+/** The text `file` had when the PDF on screen was compiled, or null when that is not known. */
+async function compiledText(file) {
+  if (syncTexts.has(file)) return syncTexts.get(file);
+  // Not open at build time: the file on disk is what was compiled, unless saved since.
+  if (ctx.state.overleafLive?.active) return null;
+  const builtAt = Number(ctx.state.build.result?.at) || 0;
+  const st = await api.fs.stat(file).catch(() => null);
+  if (!st?.ok || st.dir || !builtAt || st.mtime > builtAt) return null;
+  const res = await api.fs.read(file).catch(() => null);
+  return res?.ok && typeof res.text === 'string' ? res.text : null;
+}
+
+/** A line of `file` between the compiled text and the current one (toCurrent: PDF → editor). */
+async function mapSyncLine(file, line, toCurrent) {
+  if (!file || !line) return line;
+  const compiled = await compiledText(file);
+  if (compiled == null) return line;
+  const current = await sourceText(file);
+  if (current == null || current === compiled) return line;
+  return toCurrent ? mapLine(compiled, current, line) : mapLine(current, compiled, line);
+}
+
 function colorizeLog(text) {
   const esc = escapeHtml(text);
   return esc
@@ -2392,7 +2441,12 @@ function colorizeLog(text) {
 }
 
 /* ----------------------------------------------------------------- goto etc */
-async function gotoLocation({ file, line = 1, column = 1, flash = false } = {}) {
+async function gotoLocation({ file, line = 1, column = 1, flash = false, synctex = false } = {}) {
+  if (synctex) {
+    // SyncTeX answers in the lines the PDF was compiled from; follow edits made since.
+    const now = await mapSyncLine(file || ctx.state.activePath, line, true);
+    if (now !== line) { line = now; column = 1; }
+  }
   if (file && file !== ctx.state.activePath) {
     await openDocument(file, { silent: true });
   }
@@ -3125,7 +3179,7 @@ ctx.app = {
   synctexForward: async (line) => {
     if (!ctx.state.project.rootFile) return toast({ type: 'warn', title: '尚未识别主文档' });
     const file = ctx.state.activePath || ctx.state.project.rootFile;
-    const target = line || ctx.editor.lastCursor.line;
+    const target = await mapSyncLine(file, line || ctx.editor.lastCursor.line, false);
     const generation = previewGeneration;
     let res;
     try {
@@ -3137,8 +3191,8 @@ ctx.app = {
     }
     if (generation !== previewGeneration) return;
     if (!res?.ok) return toast({ type: 'warn', title: '正向定位失败', body: res?.error || '请确认使用 -synctex=1 编译' });
-    ctx.preview.flashAt(res.page, res.x, res.y, res.height || 12, res.width || 0);
-    void api.pdf.popoutFlash?.({ page: res.page, x: res.x, y: res.y, height: res.height || 12, width: res.width || 0 }).catch?.(() => {});
+    ctx.preview.flashAt(res.page, res.x, res.y, res.height || 12, res.width || 0, res.boxes);
+    void api.pdf.popoutFlash?.({ page: res.page, x: res.x, y: res.y, height: res.height || 12, width: res.width || 0, boxes: res.boxes }).catch?.(() => {});
     toast({ type: 'success', title: '已定位到 PDF', body: '第 ' + res.page + ' 页', timeout: 1500 });
   },
   refreshOutline: refreshOutlineNow,

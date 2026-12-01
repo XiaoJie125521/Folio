@@ -1982,10 +1982,16 @@ export class EditorController {
       getBoundingClientRect: () => ({ left: x, top: y, right: x, bottom: y, width: 0, height: 0 }),
       contains: () => false
     };
+    // Forward SyncTeX from the clicked line (or the selection's first line).
+    const syncLine = inside ? selection.startLineNumber : pos?.lineNumber;
+    const syncItem = this.model.getLanguageId() === 'latex' && syncLine
+      ? { label: '跳转到 PDF', icon: 'target', onClick: () => ctx.cmd('synctex.forward', syncLine) }
+      : null;
     if (!inside) {
       this.hideAiBar();
       // Right-click in a table or on a label: offer the table and rename tools there.
-      const items = pos ? this.contextTools(pos) : [];
+      const tools = pos ? this.contextTools(pos) : [];
+      const items = syncItem ? [syncItem, ...(tools.length ? [{ separator: true }] : []), ...tools] : tools;
       if (items.length) {
         this.editor.setPosition(pos);
         openMenu(anchor, items, { minWidth: 190, align: 'left' });
@@ -2008,6 +2014,7 @@ export class EditorController {
         if (res?.ok && res.text) this.editor.executeEdits('ctx-paste', [{ range: selection, text: res.text }]);
         this.editor.focus();
       } },
+      ...(syncItem ? [{ separator: true }, syncItem] : []),
       { separator: true },
       { group: 'AI' }
     ];

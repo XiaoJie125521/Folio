@@ -270,23 +270,30 @@ export class PreviewController {
     this.scrollToPage(Math.max(1, this.current - 1));
   }
 
-  /** Flash a box at PDF coordinates (TeX points) for forward SyncTeX. */
-  flashAt(page, x, y, height = 12, width = 0) {
+  /**
+   * Flash the forward-SyncTeX hit: `boxes` are the typeset lines ({left, top, width, height} in
+   * PDF points from the page's top-left); without them, one box at x/y (its top-left).
+   */
+  flashAt(page, x, y, height = 12, width = 0, boxes = null) {
     const el = this.pageEls.find((p) => Number(p.dataset.page) === page);
     if (!el) return;
     this.scrollToPage(page);
     const widthPt = Number(el.dataset.widthPt) || 1;
-    const heightPt = Number(el.dataset.heightPt) || 1;
     const rect = el.getBoundingClientRect();
     const scale = rect.width / widthPt;
-    const box = document.createElement('div');
-    box.className = 'synctex-flash';
-    box.style.left = Math.max(0, x * scale - 2) + 'px';
-    box.style.top = Math.max(0, y * scale - 1) + 'px';
-    box.style.width = Math.max(24, (width || 160) * scale) + 'px';
-    box.style.height = Math.max(6, (height || 12) * scale) + 'px';
-    el.appendChild(box);
-    setTimeout(() => box.remove(), 1700);
+    const list = (Array.isArray(boxes) && boxes.length ? boxes : [{ left: x, top: y, width: width || 160, height: height || 12 }])
+      .filter((b) => !b.page || b.page === page);
+    for (const b of list) {
+      const box = document.createElement('div');
+      box.className = 'synctex-flash';
+      // A little air around the glyphs, as a text selection has.
+      box.style.left = Math.max(0, b.left * scale - 2) + 'px';
+      box.style.top = Math.max(0, b.top * scale - 2) + 'px';
+      box.style.width = Math.max(12, b.width * scale + 4) + 'px';
+      box.style.height = Math.max(6, b.height * scale + 4) + 'px';
+      el.appendChild(box);
+      setTimeout(() => box.remove(), 1700);
+    }
     // vertical center for tall pages
     const stageRect = this.stage.getBoundingClientRect();
     const targetTop = rect.top - stageRect.top + this.stage.scrollTop + y * scale - this.stage.clientHeight / 3;
@@ -309,10 +316,10 @@ export class PreviewController {
       return;
     }
     if (ctx.state.isPdfPopout) {
-      await ctx.api.pdf.popoutGoto({ file: res.file, line: res.line, column: Math.max(1, res.column || 1), flash: true });
+      await ctx.api.pdf.popoutGoto({ file: res.file, line: res.line, column: Math.max(1, res.column || 1), flash: true, synctex: true });
       return;
     }
-    ctx.cmd('editor.goto', { file: res.file, line: res.line, column: Math.max(1, res.column || 1), flash: true });
+    ctx.cmd('editor.goto', { file: res.file, line: res.line, column: Math.max(1, res.column || 1), flash: true, synctex: true });
   }
 
   async onDoubleClick(event) {

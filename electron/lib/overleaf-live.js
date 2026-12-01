@@ -3,6 +3,7 @@ const path = require('node:path');
 const fsp = require('node:fs/promises');
 const crypto = require('node:crypto');
 const { OTClient } = require('./overleaf-ot');
+const { forwardResult } = require('./synctex-boxes');
 const { replaceFile } = require('./atomic-file');
 
 function normalizeAccess(raw) {
@@ -871,16 +872,10 @@ class OverleafLiveManager {
       }
     });
     const data = await res.json();
-    const hit = Array.isArray(data?.pdf) ? data.pdf[0] : null;
-    if (!hit || !hit.page) return { ok: false, error: '云端 SyncTeX 正向定位未命中，请先执行一次云端编译' };
-    return {
-      ok: true,
-      page: Number(hit.page),
-      x: Number(hit.h) || 0,
-      y: Number(hit.v) || 0,
-      width: Number(hit.width) || 0,
-      height: Number(hit.height) || 12
-    };
+    // Overleaf passes SyncTeX's records through: h/v is a line box's left edge and baseline.
+    const hits = Array.isArray(data?.pdf) ? data.pdf.filter((p) => p && p.page) : [];
+    const result = forwardResult(hits.map((p) => ({ page: p.page, h: p.h, v: p.v, W: p.width, H: p.height })));
+    return result || { ok: false, error: '云端 SyncTeX 正向定位未命中，请先执行一次云端编译' };
   }
 
   async synctexInverse(page, x, y) {

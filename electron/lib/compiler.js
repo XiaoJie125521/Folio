@@ -12,6 +12,7 @@ const { run, killTree } = require('./run');
 const { rasterPdf, rasterIdentity } = require('./pdf-raster');
 const { codeEnvironment, mintedEnabled } = require('./code-tools');
 const { texProgram } = require('./tex-magic');
+const { parseViewOutput, forwardResult } = require('./synctex-boxes');
 
 const AUX_EXT = new Set([
   '.aux', '.log', '.out', '.toc', '.lof', '.lot', '.synctex.gz', '.synctex', '.bbl', '.blg',
@@ -841,13 +842,8 @@ class Compiler {
         if (/Page:\s*\d+/.test(alt.output || '')) { res = alt; text = alt.output; }
       }
     }
-    const page = Number((text.match(/Page:\s*(\d+)/) || [])[1] || 0);
-    const x = Number((text.match(/x:\s*([\d.]+)/) || [])[1] || 0);
-    const y = Number((text.match(/y:\s*([\d.]+)/) || [])[1] || 0);
-    const h = Number((text.match(/^H:\s*([\d.]+)/m) || [])[1] || 0);
-    const w = Number((text.match(/^W:\s*([\d.]+)/m) || [])[1] || 0);
-    if (!page) return { ok: false, error: text.slice(0, 400) || '未找到对应位置' };
-    return { ok: true, page, x, y, height: h, width: w };
+    // One record per typeset line of the source line; highlight their boxes, not the x/y points.
+    return forwardResult(parseViewOutput(text)) || { ok: false, error: text.slice(0, 400) || '未找到对应位置' };
   }
 
   async synctexInverse(page, x, y) {
