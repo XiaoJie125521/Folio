@@ -2301,7 +2301,7 @@ export class EditorController {
         startColumn: Math.max(1, p.column || 1),
         endLineNumber: Math.min(maxLine, Math.max(1, p.line || 1)),
         endColumn: Math.max(2, (p.column || 1) + 40),
-        message: p.message + (p.detail ? `\n${p.detail}` : ''),
+        message: p.explain ? `${p.explain.title}\n${p.explain.detail}\n${p.message}` : p.message + (p.detail ? `\n${p.detail}` : ''),
         source: p.source || 'LaTeX'
       }));
     monaco.editor.setModelMarkers(this.model, 'folio', markers);

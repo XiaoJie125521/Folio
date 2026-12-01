@@ -40,6 +40,7 @@ import { ReaderManager } from './js/reader.js';
 import { normalizeAccent, accentInk } from './js/apple-look.js';
 import { effectLevel, initPointerLight } from './js/effects.js';
 import { countTex } from './js/tex-count.js';
+import { explainProblem, preambleOf, packageInsertLine, loadsPackage } from './js/tex-explain.js';
 import {
   $, $$, el, icon, escapeHtml, toast, joinPath, baseName, extOf, relPath, isPathInside, samePath, debounce, clamp, textStats, formatBytes, copyText, openMenu, openPopover, fileIcon } from './js/util.js';
 
@@ -2130,7 +2131,12 @@ function handleBuildDone(result) {
   ctx.state.build.running = false;
   ctx.state.build.result = result;
   ctx.state.build.state = result.ok ? 'ok' : 'error';
-  ctx.state.problems = [...(result.problems || [])];
+  ctx.state.problems = (result.problems || []).map((p) => ({ ...p }));
+  // "pdflatex 退出（1）" only says the engine failed; TeX's own errors say why, so they come first.
+  if (ctx.state.problems.some((p) => p.severity === 'error' && p.source === 'latex')) {
+    const exit = (p) => p.source === 'folio' && /退出（\d+）$/.test(p.message || '');
+    ctx.state.problems = [...ctx.state.problems.filter((p) => !exit(p)), ...ctx.state.problems.filter(exit)];
+  }
   if(!result.ok&&!ctx.state.problems.some(p=>p.severity==='error'))ctx.state.problems.push({severity:'error',file:result.builtFile||result.rootFile||ctx.state.project.rootFile,line:0,message:result.error||'编译未成功，请查看原始日志末尾',source:'folio'});
   const errorCount=ctx.state.problems.filter(p=>p.severity==='error').length;
   if(!result.ok)ctx.state.log+='\n— 本次失败的日志末尾 —\n'+(result.transcriptTail||result.error||'未收到排版日志，请检查引擎与文件写入权限。')+'\n';
@@ -2154,20 +2160,28 @@ function handleBuildDone(result) {
   renderProblems();
   updateBadges();
   ctx.editor.setProblems(ctx.state.problems);
+  const explained = ctx.state.problems;
+  void explainProblems(explained, result.builtFile || result.rootFile || ctx.state.project.rootFile).then(() => {
+    if (ctx.state.problems !== explained) return;
+    renderProblems();
+    ctx.editor.setProblems(ctx.state.problems);
+  });
   setTimeout(() => ctx.editor.refreshMathZones(), 1200);
   ctx.sidebar.refreshLive();
   ctx.ribbon.refresh();
-  const firstErr = ctx.state.problems.find((p) => p.severity === 'error');
+  // Lead with TeX's own first error, which has an explanation, over Folio's 'pdflatex 退出（1）'.
+  const firstErr = ctx.state.problems.find((p) => p.severity === 'error' && explainProblem(p)) || ctx.state.problems.find((p) => p.severity === 'error');
   if (!result.ok) {
     if(ctx.preview.currentPdf())ctx.preview.updateDocumentStatus('编译失败 · 当前显示上次成功的 PDF');
-    problemsTab='log';
+    // TeX's errors come with a plain explanation in the problems list; the raw log is one tab over.
+    problemsTab = ctx.state.problems.some((p) => p.severity === 'error' && explainProblem(p)) ? 'error' : 'log';
     openProblems(true);
     if (!ctx.state.build.lastToast || Date.now() - ctx.state.build.lastToast > 4000) {
       ctx.state.build.lastToast = Date.now();
       toast({
         type: 'error',
         title: '编译失败',
-        body: firstErr ? `${baseName(firstErr.file || '')}${firstErr.line ? ':' + firstErr.line : ''} ${firstErr.message}`.slice(0, 140) : '请查看问题面板',
+        body: firstErr ? `${baseName(firstErr.file || '')}${firstErr.line ? ':' + firstErr.line : ''} ${explainProblem(firstErr)?.title || firstErr.message}`.slice(0, 140) : '请查看问题面板',
         timeout: 6000
       });
     }
@@ -2222,6 +2236,7 @@ function toggleProblems() {
 function renderProblems() {
   const body = $('#problemsBody');
   if (!body) return;
+  for (const t of $$('.ptab')) t.classList.toggle('active', t.dataset.problems === problemsTab);
   if (problemsTab === 'log') {
     body.innerHTML = `<div class="log-view">${colorizeLog(ctx.state.log || '（暂无编译输出）')}</div>`;
     body.scrollTop = body.scrollHeight;
@@ -2236,9 +2251,14 @@ function renderProblems() {
     .slice(0, 300)
     .map((p, i) => {
       const file = p.file ? baseName(p.file) : '';
-      return `<div class="problem-row ${p.severity}" data-i="${i}">
+      const ex = p.explain;
+      // Explained: the plain words first, TeX's own message underneath for searching.
+      const msg = ex
+        ? `<span class="p-title">${escapeHtml(ex.title)}</span><span class="p-explain">${escapeHtml(ex.detail)}</span><span class="p-raw">${escapeHtml(p.message)}</span>${ex.fixes.length ? `<span class="p-fixes">${ex.fixes.map((f, j) => `<button class="btn btn-tiny p-fix" data-fix="${j}">${escapeHtml(f.label)}</button>`).join('')}</span>` : ''}`
+        : `${escapeHtml(p.message)}${p.detail ? `<span class="p-detail">${escapeHtml(String(p.detail).slice(0, 180))}</span>` : ''}`;
+      return `<div class="problem-row ${p.severity}${ex ? ' explained' : ''}" data-i="${i}">
         ${icon(p.severity === 'error' ? 'error' : p.severity === 'warning' ? 'alert' : 'info')}
-        <span class="p-msg">${escapeHtml(p.message)}${p.detail ? `<span class="p-detail">${escapeHtml(String(p.detail).slice(0, 180))}</span>` : ''}</span>
+        <span class="p-msg">${msg}</span>
         <span class="p-source">${escapeHtml(p.source || 'latex')}</span>
         <span class="p-loc">${escapeHtml(file)}${p.line ? ':' + p.line : ''}</span>
       </div>`;
@@ -2246,6 +2266,13 @@ function renderProblems() {
     .join('');
   for (const row of $$('.problem-row', body)) {
     const p = list[Number(row.dataset.i)];
+    for (const btn of $$('.p-fix', row)) {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fix = p?.explain?.fixes?.[Number(btn.dataset.fix)];
+        if (fix) void applyProblemFix(p, fix);
+      });
+    }
     row.addEventListener('click', () => {
       if (!p) return;
       if (p.file && p.file !== ctx.state.activePath) {
@@ -2259,6 +2286,97 @@ function renderProblems() {
       }
     });
   }
+}
+
+/** A file's source: the open editor's copy, else the file on disk (Overleaf files only as open documents). */
+async function sourceText(file) {
+  const doc = ctx.state.docs.get(file);
+  if (doc?.model) return doc.model.getValue();
+  if (ctx.state.overleafLive?.active) return null;
+  const res = await api.fs.read(file).catch(() => null);
+  return res?.ok && typeof res.text === 'string' ? res.text : null;
+}
+
+/** Adds a plain-Chinese explanation, with the fixes Folio can apply, to each problem TeX reported. */
+async function explainProblems(problems, builtFile) {
+  const texts = new Map();
+  const textOf = async (file) => {
+    if (!file) return null;
+    if (!texts.has(file)) texts.set(file, await sourceText(file));
+    return texts.get(file);
+  };
+  const preamble = preambleOf((await textOf(builtFile)) || '');
+  const live = Boolean(ctx.state.overleafLive?.active);
+  for (const p of problems.slice(0, 300)) {
+    if (p.severity === 'info') continue;
+    const env = { preamble, live };
+    if (p.severity === 'error' && p.file && p.line > 0) {
+      const text = await textOf(p.file);
+      if (text != null) env.lineText = text.split(/\r?\n/)[p.line - 1] ?? '';
+    }
+    const ex = explainProblem(p, env);
+    if (ex) p.explain = ex;
+  }
+}
+
+/** Where `token` stands on `line` as a whole token (a command not followed by more letters; a bare &). */
+function tokenColumn(line, token) {
+  if (token === '&') {
+    const m = /(^|[^\\])&/.exec(line);
+    return m ? m.index + m[1].length : -1;
+  }
+  const esc = token.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+  const m = new RegExp(esc + '(?![A-Za-z@])').exec(line);
+  return m ? m.index : -1;
+}
+
+/** Applies one fix from an explained compile problem, then builds again. */
+async function applyProblemFix(p, fix) {
+  const live = Boolean(ctx.state.overleafLive?.active);
+  if (fix.kind === 'install') return promptInstallPackage(fix.pkg);
+  if (fix.kind === 'engine') {
+    if (!live) return ctx.app.setEngine(fix.engine);
+    const res = await api.overleaf.liveUpdateSettings({ compiler: fix.engine }).catch((err) => ({ ok: false, error: err.message }));
+    if (res?.ok === false) return toast({ type: 'error', title: '切换编译器失败', body: res.error || '' });
+    ctx.state.overleafLive.compiler = res?.compiler || fix.engine;
+    toast({ type: 'info', title: 'Overleaf 编译器已切换', body: ENGINE_LABELS[fix.engine] || fix.engine });
+    return ctx.cmd('build.run');
+  }
+  const file = fix.kind === 'addPackage' ? (ctx.state.build.result?.builtFile || ctx.state.project.rootFile) : p.file;
+  if (!file) return;
+  await openDocument(file, { silent: true });
+  const model = ctx.state.docs.get(file)?.model;
+  if (!model) return toast({ type: 'warn', title: '无法打开文件', body: baseName(file) });
+  const edit = (range, text) => {
+    if (ctx.editor.editor?.getModel() === model) ctx.editor.editor.executeEdits('folio-problem-fix', [{ range, text, forceMoveMarkers: true }]);
+    else model.pushEditOperations([], [{ range, text, forceMoveMarkers: true }], () => null);
+  };
+  let line = 0;
+  if (fix.kind === 'addPackage') {
+    const text = model.getValue();
+    const usage = `\\usepackage${fix.options ? `[${fix.options}]` : ''}{${fix.pkg}}`;
+    if (!fix.options && loadsPackage(preambleOf(text), fix.pkg)) return toast({ type: 'info', title: `已经加载了 ${fix.pkg}`, body: '重新编译看看' });
+    line = packageInsertLine(text);
+    if (!line) return toast({ type: 'warn', title: '找不到导言区', body: `${baseName(file)} 里没有 \\documentclass` });
+    const eol = model.getEOL();
+    if (line > model.getLineCount()) {
+      const last = model.getLineCount();
+      edit(new monaco.Range(last, model.getLineMaxColumn(last), last, model.getLineMaxColumn(last)), eol + usage);
+      line = last + 1;
+    } else {
+      edit(new monaco.Range(line, 1, line, 1), usage + eol);
+    }
+  } else if (fix.kind === 'replace') {
+    line = Math.min(Math.max(1, p.line || 1), model.getLineCount());
+    const col = tokenColumn(model.getLineContent(line), fix.from);
+    if (col < 0) return toast({ type: 'info', title: '这一行已经改过了', body: `第 ${line} 行没有 ${fix.from}` });
+    edit(new monaco.Range(line, col + 1, line, col + 1 + fix.from.length), fix.to);
+  } else {
+    return;
+  }
+  if (ctx.state.activePath === file) ctx.editor.revealLine(line, 1, true);
+  toast({ type: 'success', title: fix.label, body: `${baseName(file)} 第 ${line} 行 · 正在重新编译`, timeout: 2600 });
+  ctx.cmd('build.run');
 }
 
 function colorizeLog(text) {

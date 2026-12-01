@@ -64,6 +64,15 @@ function parseLatexLog(text, opts = {}) {
     problems.push(p);
   };
   let pendingPackage = '';
+  // The `l.12 \foo` line TeX prints after an error: where it stopped, which names the offending command.
+  const contextAfter = (i) => {
+    for (let j = i + 1; j < Math.min(i + 30, lines.length); j++) {
+      const lm = lines[j].match(/^l\.(\d+)\s?(.*)$/);
+      if (lm) return lm[2].trimEnd();
+      if (/^(.+?\.(?:tex|sty|cls|def|bib|ltx)):(\d+):\s/.test(lines[j]) || /^!\s/.test(lines[j])) return '';
+    }
+    return '';
+  };
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     const line = raw.trimEnd();
@@ -73,7 +82,8 @@ function parseLatexLog(text, opts = {}) {
     if (m && !/^(Package|LaTeX|Overfull|Underfull|Class)\b/.test(line)) {
       const msg = m[3].trim();
       const sev = /^(warning|Warning)/i.test(msg) ? 'warning' : 'error';
-      push({ severity: sev, file: m[1], line: Number(m[2]), message: msg, raw: line, source: 'latex' });
+      const context = sev === 'error' ? contextAfter(i) : '';
+      push({ severity: sev, file: m[1], line: Number(m[2]), message: msg, raw: line, ...(context ? { context } : {}), source: 'latex' });
       continue;
     }
 
@@ -109,10 +119,11 @@ function parseLatexLog(text, opts = {}) {
       }
       if (/^Undefined control sequence/.test(msg)) {
         const ctx = lines[i + 1] && lines[i + 1].trim().startsWith('l.') ? lines[i + 1].trim() : '';
-        push({ severity: 'error', file, line: lineno, message: msg + (ctx ? ` (${ctx})` : ''), source: 'latex' });
+        push({ severity: 'error', file, line: lineno, message: msg + (ctx ? ` (${ctx})` : ''), context: contextAfter(i), source: 'latex' });
         continue;
       }
-      push({ severity: 'error', file, line: lineno, message: msg, source: 'latex' });
+      const context = contextAfter(i);
+      push({ severity: 'error', file, line: lineno, message: msg, ...(context ? { context } : {}), source: 'latex' });
       continue;
     }
 
@@ -459,7 +470,9 @@ class Compiler {
       const logPath = path.join(cache, jobname + '.log');
       if (fs.existsSync(logPath)) logText = await fsp.readFile(logPath, 'utf8').catch(() => '');
       if (!logText || logText.trim().length < 20) logText = transcript;
-      const problems = parseLatexLog(logText, { rootFile });
+      // TeX names files as it was given them (./chap.tex, relative to the main document's folder);
+      // the editor's markers and jumps need the full path.
+      const problems = parseLatexLog(logText, { rootFile }).map((p) => (p.file && !path.isAbsolute(p.file) ? { ...p, file: path.resolve(rootDir, p.file) } : p));
       if (!/Output written on/.test(transcript) && /I can't find file|not found\.|Emergency stop/.test(transcript) && /main\.tex|.tex/.test(transcript)) {
         problems.unshift({
           severity: 'error',

@@ -472,6 +472,13 @@
 .problem-row .p-msg .p-detail { color: var(--text-4); font-size: 10.5px; margin-left: 6px; }
 .problem-row .p-loc { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-4); margin-left: auto; white-space: nowrap; }
 .problem-row .p-source { font-size: 9px; color: var(--text-4); padding: 0 4px; border-radius: 4px; background: var(--surface-3); }
+.problem-row.explained .p-msg { display: flex; flex-direction: column; gap: 1px; }
+.problem-row .p-title { color: var(--text); font-weight: 600; }
+.problem-row .p-explain { color: var(--text-2); }
+.problem-row .p-raw { color: var(--text-4); font-family: var(--font-mono); font-size: 10.5px; }
+.problem-row .p-fixes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.problem-row .p-fix { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.problem-row .p-fix:hover { background: var(--accent); color: var(--accent-ink); }
 .log-view {
   font-family: var(--font-mono); font-size: 11px; color: var(--text-2); white-space: pre-wrap;
   padding: 8px 10px; line-height: 1.55; user-select: text;
