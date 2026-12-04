@@ -2,16 +2,18 @@
    Folio · theme effects: the light and motion that belong to each palette
 
    system.css gives every palette the same layout, type and corners. This file
-   adds what makes a palette feel like its product:
-     Apple   Liquid Glass. Specular rims on glass and cards, a highlight that
-             follows the pointer, spring motion, and an Apple Intelligence
-             edge glow around the PDF while it compiles.
-     Gemini  The sparkle gradient as light. An aurora over the window, a
-             gradient ring on focused fields, a flowing ring around the PDF
-             while it compiles, the sparkle as the activity mark.
-     Claude  Lamplight on paper. Grain and warm light on the window, an
-             ember glow on focus, a breathing ember around the PDF while it
-             compiles, the spark as the activity mark.
+   adds the few places where a palette shows its product's own light:
+     while compiling   a light around the PDF card and the palette's mark in
+                       the status bar (Apple: a many-coloured edge glow;
+                       Gemini: a flowing gradient ring and the sparkle;
+                       Claude: a breathing ember and the spark)
+     focus             Gemini's gradient ring, Claude's ember glow
+     welcome screen    each palette's own arrival (second half of this file)
+     Apple             spring motion on menus, dialogs and presses
+
+   Nothing here lights the window itself: the frame is the system's glass
+   (system.css), so there is no window-wide aurora, grain, sheen or
+   pointer-following highlight.
 
    Setting 特效与光效 → html[data-effects] = full | subtle | off.
    subtle keeps the static light at about half strength and drops the motion.
@@ -35,12 +37,6 @@ html[data-effects="subtle"] { --fx: 0.55; }
 
 /* ------------------------------------------------- shared scaffolding */
 
-/* an ambient layer behind the window chrome; the cards cover it */
-html:not([data-effects="off"]) .app { position: relative; isolation: isolate; }
-html:not([data-effects="off"]) .app::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: var(--fx);
-}
-
 /* the PDF card's edge light while a build runs; quick builds (< 0.6 s) never show it */
 html:not([data-effects="off"]) .preview { transition: box-shadow 350ms ease; }
 html:not([data-effects="off"]) .preview::after {
@@ -49,11 +45,6 @@ html:not([data-effects="off"]) .preview::after {
 }
 html:not([data-effects="off"])[data-building] .preview::after { opacity: var(--fx); transition: opacity 500ms ease 600ms; }
 html:not([data-effects="off"])[data-building] .preview { transition: box-shadow 500ms ease 600ms; }
-/* light layers take their card's corner shape: system.css gives the cards continuous (squircle) corners,
-   and border-radius: inherit alone would draw round ones, which sit inside the card's corner */
-@supports (corner-shape: squircle) {
-  html:not([data-effects="off"]) :is(.preview, .palette)::after { corner-shape: squircle; }
-}
 
 /* the status text shimmers while a build runs */
 html:not([data-effects="off"]) { --fx-shine: var(--text); }
@@ -68,79 +59,9 @@ html:not([data-effects="off"]) { --fx-shine: var(--text); }
   html[data-effects="full"]:not([data-reduce-motion="1"])[data-building] .preview::after { animation: fx-turn 4s linear infinite; }
 }
 
-/* the sidebar's footer bar is frosted, so the window's light and grain carry on under it */
-html:not([data-effects="off"]) .vault-bar {
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  backdrop-filter: blur(14px) saturate(160%);
-}
-
 /* =================================================================== Apple */
-
-/* window: a soft light from above */
-html[data-style="apple"]:not([data-effects="off"]) .app::before {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 150px);
-}
-html[data-style="apple"][data-theme="dark"]:not([data-effects="off"]) .app::before {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 170px);
-}
-
-/* Liquid Glass: a sheen from the top-left and a bright rim on every glass surface */
-html[data-style="apple"]:not([data-effects="off"]) {
-  --fx-rim: rgba(255, 255, 255, calc(0.8 * var(--fx)));
-  --fx-edge: rgba(255, 255, 255, calc(0.4 * var(--fx)));
-  --fx-sheen: rgba(255, 255, 255, calc(0.45 * var(--fx)));
-  --fx-card-rim: rgba(255, 255, 255, calc(0.9 * var(--fx)));
-  --fx-light: rgba(255, 255, 255, 1);
-  --fx-hover-base: rgba(0, 0, 0, 0.06);
-  --fx-gloss: rgba(255, 255, 255, calc(0.22 * var(--fx)));
-}
-html[data-style="apple"][data-theme="dark"]:not([data-effects="off"]) {
-  --fx-rim: rgba(255, 255, 255, calc(0.18 * var(--fx)));
-  --fx-edge: rgba(255, 255, 255, calc(0.07 * var(--fx)));
-  --fx-sheen: rgba(255, 255, 255, calc(0.08 * var(--fx)));
-  --fx-card-rim: rgba(255, 255, 255, calc(0.1 * var(--fx)));
-  --fx-light: rgba(255, 255, 255, 0.13);
-  --fx-hover-base: var(--hover);
-  --fx-gloss: rgba(255, 255, 255, calc(0.18 * var(--fx)));
-}
-html[data-style="apple"]:not([data-effects="off"]) :is(.menu, .palette, .toast, .tooltip, .tip, .splitter-sync-controls) {
-  background-image: linear-gradient(160deg, var(--fx-sheen), transparent 40%);
-  backdrop-filter: blur(34px) saturate(190%) brightness(1.03);
-}
-html[data-style="apple"]:not([data-effects="off"]) :is(.menu, .palette, .modal) {
-  box-shadow: inset 0 1px 0 var(--fx-rim), inset 0 0 0 0.5px var(--fx-edge), var(--shadow-lg);
-}
-html[data-style="apple"]:not([data-effects="off"]) :is(.toast, .tooltip, .tip, .splitter-sync-controls) {
-  box-shadow: inset 0 1px 0 var(--fx-rim), inset 0 0 0 0.5px var(--fx-edge), var(--shadow-md);
-}
-/* the cards catch the light on their top edge */
-html[data-style="apple"]:not([data-effects="off"]) :is(.editor-area, .preview, .setting-card, .theme-card) {
-  box-shadow: inset 0 1px 0 var(--fx-card-rim), var(--shadow-card);
-}
-html[data-style="apple"]:not([data-effects="off"]) .theme-card.active {
-  box-shadow: 0 0 0 2px var(--accent), inset 0 1px 0 var(--fx-card-rim), var(--shadow-card);
-}
-/* filled controls are lit from above */
-html[data-style="apple"]:not([data-effects="off"]) :is(.btn-primary, .btn-caret) {
-  background-image: linear-gradient(180deg, var(--fx-gloss), transparent 60%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(0.3 * var(--fx))), 0 1px 2px rgba(0, 0, 0, calc(0.14 * var(--fx)));
-}
-html[data-style="apple"]:not([data-effects="off"]) :is(.menu-item:hover, .palette-item.active, .switch.on) {
-  background-image: linear-gradient(180deg, var(--fx-gloss), transparent 70%);
-}
 html[data-style="apple"]:not([data-effects="off"]) .empty-mark img {
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, calc(0.14 * var(--fx))));
-}
-
-/* the highlight follows the pointer (visionOS hover); src/js/effects.js sets --mx / --my */
-html[data-style="apple"][data-effects="full"] :is(.btn, .icon-btn, .btn-icon, .act-btn, .tab, .tree-row, .outline-row,
-    .settings-nav-item, .cmdk, .project-pill, .empty-recent-item, .seg button, .ptab, .sb-item, .menu-item, .palette-item):hover {
-  background-color: var(--fx-hover-base);
-  background-image: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), var(--fx-light), transparent 72%);
-}
-html[data-style="apple"][data-effects="full"] :is(.btn-primary, .btn-caret, .menu-item, .palette-item.active):hover {
-  background-image: radial-gradient(80px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.28), transparent 70%),
-    linear-gradient(180deg, var(--fx-gloss), transparent 60%);
 }
 
 /* Apple Intelligence: a soft, many-coloured glow inside the PDF card's edges */
@@ -169,7 +90,7 @@ html[data-style="apple"]:not([data-effects="off"]) .preview-progress span {
     transition: background-color var(--t-fast), color var(--t-fast), scale 380ms cubic-bezier(0.3, 1.6, 0.5, 1);
   }
   html[data-style="apple"][data-effects="full"]:not([data-reduce-motion="1"]) :is(.btn, .icon-btn, .btn-icon, .act-btn):active {
-    transform: none; scale: 0.94; transition-duration: var(--t-fast), var(--t-fast), 90ms;
+    transform: none; scale: 0.94; transition-duration: 130ms, 130ms, 90ms;
   }
 }
 
@@ -177,22 +98,6 @@ html[data-style="apple"]:not([data-effects="off"]) .preview-progress span {
 html[data-style="gemini"]:not([data-effects="off"]) {
   --fx-g1: #4285f4; --fx-g2: #9b72cb; --fx-g3: #d96570;
   --fx-sparkle: linear-gradient(90deg, var(--fx-g1), var(--fx-g2), var(--fx-g3), var(--fx-g2), var(--fx-g1));
-}
-
-/* an aurora over the title bar and a glow under the status bar */
-html[data-style="gemini"]:not([data-effects="off"]) .app::before {
-  background:
-    radial-gradient(620px 230px at 70% -80px, rgba(66, 133, 244, 0.3), transparent 70%),
-    radial-gradient(480px 210px at 86% -70px, rgba(155, 114, 203, 0.26), transparent 70%),
-    radial-gradient(420px 200px at 99% -40px, rgba(217, 101, 112, 0.22), transparent 70%),
-    radial-gradient(1100px 100px at 50% calc(100% + 40px), rgba(66, 133, 244, 0.2), transparent 72%);
-}
-html[data-style="gemini"][data-theme="dark"]:not([data-effects="off"]) .app::before {
-  background:
-    radial-gradient(620px 240px at 70% -80px, rgba(66, 133, 244, 0.34), transparent 70%),
-    radial-gradient(480px 220px at 86% -70px, rgba(155, 114, 203, 0.28), transparent 70%),
-    radial-gradient(420px 210px at 99% -40px, rgba(217, 101, 112, 0.22), transparent 70%),
-    radial-gradient(1100px 110px at 50% calc(100% + 40px), rgba(66, 133, 244, 0.26), transparent 72%);
 }
 
 /* fields: a gradient ring and a soft glow when focused (the Gemini prompt box) */
@@ -214,13 +119,6 @@ html[data-style="gemini"]:not([data-effects="off"]) .palette::after {
   background: linear-gradient(120deg, var(--fx-g1), var(--fx-g2), var(--fx-g3));
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
   opacity: var(--fx);
-}
-html[data-style="gemini"]:not([data-effects="off"]) .palette {
-  box-shadow: 0 24px 72px -12px rgba(66, 133, 244, calc(0.35 * var(--fx))), var(--shadow-lg);
-}
-/* filled buttons glow in their own colour */
-html[data-style="gemini"]:not([data-effects="off"]) .btn-primary:hover {
-  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) calc(80% * var(--fx)), transparent);
 }
 /* the welcome title's gradient flows; the icon glows */
 html[data-style="gemini"]:not([data-effects="off"]) .hero-tint {
@@ -262,44 +160,19 @@ html[data-style="gemini"]:not([data-effects="off"]) .sb-build.building .sb-dot {
 /* ================================================================== Claude */
 html[data-style="claude"]:not([data-effects="off"]) {
   --fx-ember: var(--accent);
+  /* paper grain, used by the welcome screen */
   --fx-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.25 0 0 0 0 0.16 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  /* shadows warmed toward the paper */
-  --shadow-card: 0 0 0 0.5px rgba(70, 45, 20, 0.07), 0 1px 2px rgba(70, 45, 20, 0.05), 0 8px 28px rgba(90, 55, 25, 0.075);
-  --shadow-md: 0 0 0 0.5px rgba(70, 45, 20, 0.08), 0 8px 28px rgba(90, 55, 25, 0.13);
-  --shadow-lg: 0 0 0 0.5px rgba(70, 45, 20, 0.09), 0 24px 72px rgba(90, 55, 25, 0.2);
 }
 html[data-style="claude"][data-theme="dark"]:not([data-effects="off"]) {
   --fx-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.92 0 0 0 0 0.84 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --shadow-card: 0 0 0 0.5px rgba(255, 240, 225, 0.06), 0 8px 28px rgba(0, 0, 0, 0.34);
-  --shadow-md: 0 0 0 0.5px rgba(255, 240, 225, 0.08), 0 10px 30px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 0 0 0.5px rgba(255, 240, 225, 0.1), 0 28px 80px rgba(0, 0, 0, 0.6);
 }
 
-/* paper grain and lamplight from the top-left */
-html[data-style="claude"]:not([data-effects="off"]) .app::before {
-  background:
-    var(--fx-grain),
-    radial-gradient(900px 440px at -4% -8%, rgba(217, 119, 87, 0.11), transparent 70%),
-    radial-gradient(700px 360px at 104% 108%, rgba(217, 119, 87, 0.06), transparent 70%);
-  background-size: 180px 180px, auto, auto;
-}
-html[data-style="claude"][data-theme="dark"]:not([data-effects="off"]) .app::before {
-  background:
-    var(--fx-grain),
-    radial-gradient(900px 440px at -4% -8%, rgba(217, 119, 87, 0.12), transparent 70%),
-    radial-gradient(700px 360px at 104% 108%, rgba(217, 119, 87, 0.07), transparent 70%);
-  background-size: 180px 180px, auto, auto;
-}
-
-/* ember glow on focus and on filled buttons */
+/* ember glow on focus */
 html[data-style="claude"]:not([data-effects="off"]) :is(input.input, textarea.input, select.input, .select):focus {
-  box-shadow: 0 0 0 3px var(--focus-ring), 0 0 22px -4px color-mix(in srgb, var(--fx-ember) calc(55% * var(--fx)), transparent);
+  box-shadow: 0 0 0 1px var(--fx-ember), 0 0 22px -4px color-mix(in srgb, var(--fx-ember) calc(55% * var(--fx)), transparent);
 }
 html[data-style="claude"]:not([data-effects="off"]) .agent-compose:focus-within {
-  box-shadow: 0 0 0 3px var(--focus-ring), 0 0 26px -6px color-mix(in srgb, var(--fx-ember) calc(60% * var(--fx)), transparent), var(--shadow-sm);
-}
-html[data-style="claude"]:not([data-effects="off"]) .btn-primary:hover {
-  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--fx-ember) calc(75% * var(--fx)), transparent);
+  box-shadow: 0 0 0 2px var(--fx-ember), 0 0 26px -6px color-mix(in srgb, var(--fx-ember) calc(60% * var(--fx)), transparent), var(--shadow-sm);
 }
 html[data-style="claude"]:not([data-effects="off"]) .empty-mark img {
   filter: drop-shadow(0 10px 26px rgba(217, 119, 87, calc(0.3 * var(--fx))));
@@ -494,3 +367,90 @@ html[data-style="claude"]:not([data-effects="off"]) .editor-empty h2::before {
   html[data-style="claude"][data-effects="full"]:not([data-reduce-motion="1"]) .editor-empty .empty-actions { animation-delay: 600ms; }
   html[data-style="claude"][data-effects="full"]:not([data-reduce-motion="1"]) .editor-empty .empty-recent { animation-delay: 800ms; }
 }
+
+/* ============================================================================
+   Optics: the welcome page's dot field, reeded glass and tilting cards, the
+   SyncTeX wire and the colour loupe. (The PDF lens is in layout.css, next to
+   the page it enlarges.) Colours come from the palette in use; 关闭 turns the
+   field, the glass, the tilt and the wire off, and reduced motion keeps what
+   is still.
+   ========================================================================== */
+
+/* ---- dot field and reeded glass: one canvas behind the welcome text (welcome-optics.js) */
+.empty-field {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
+  /* thinner behind the text in the middle, full towards the edges */
+  mask-image: radial-gradient(ellipse 50% 46% at 50% 50%, rgba(0, 0, 0, 0.32) 42%, #000 100%);
+}
+html[data-effects="off"] .empty-field { display: none; }
+html[data-effects="subtle"] .empty-field { opacity: 0.7; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-effects="full"]:not([data-reduce-motion="1"]) .editor-empty:not(.hidden) .empty-field { animation: fx-w-fade 700ms ease both; }
+}
+/* without WebGL2: the same dots, still */
+html:not([data-effects="off"]) .editor-empty.no-field {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 15%, transparent) 1px, transparent 1.6px);
+  background-size: 22px 22px; background-position: center;
+}
+
+/* ---- depth cards: the card, its text and its icon are three planes; the pointer tilts them */
+html:not([data-effects="off"]) .empty-recent-row {
+  transform-style: preserve-3d;
+  transform: perspective(720px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 460ms cubic-bezier(0.22, 1.14, 0.36, 1), box-shadow var(--t-med);
+}
+html:not([data-effects="off"]) .empty-recent-row.tilting {
+  transition: transform 80ms linear, box-shadow var(--t-med);
+  box-shadow: var(--hairline), var(--shadow-md);
+}
+html:not([data-effects="off"]) .empty-recent-row::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity var(--t-med);
+  background: radial-gradient(150px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 15%, transparent), transparent 72%);
+}
+html:not([data-effects="off"]) .empty-recent-row.tilting::before { opacity: 1; }
+html:not([data-effects="off"]) .empty-recent-item { transform: translateZ(12px); transform-style: preserve-3d; }
+html:not([data-effects="off"]) .empty-recent-item .ico { transform: translateZ(14px); }
+html:not([data-effects="off"]) .empty-recent-row .er-remove { transform: translateZ(26px); }
+html[data-reduce-motion="1"] :is(.empty-recent-row, .empty-recent-item, .empty-recent-item .ico, .empty-recent-row .er-remove) { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.empty-recent-row, .empty-recent-item, .empty-recent-item .ico, .empty-recent-row .er-remove) { transform: none !important; }
+}
+
+/* ---- SyncTeX wire (sync-wire.js): from where a jump started to where it landed */
+.sync-wire { position: fixed; inset: 0; z-index: 850; width: 100vw; height: 100vh; overflow: visible; pointer-events: none; }
+.sync-wire path { fill: none; stroke-linecap: round; }
+.sw-glow { stroke: color-mix(in srgb, var(--accent) 20%, transparent); stroke-width: 7; }
+.sw-line { stroke-width: 2; }
+.sw-a { stop-color: var(--accent); }
+.sw-b { stop-color: var(--accent-2, var(--accent)); }
+html[data-style="gemini"] .sw-a { stop-color: #4285f4; }
+html[data-style="gemini"] .sw-b { stop-color: #d96570; }
+.sw-end { fill: var(--elevated); stroke: var(--accent); stroke-width: 1.5; }
+.sw-finish { stroke: var(--accent-2, var(--accent)); transition: opacity 120ms; }
+html[data-style="gemini"] .sw-start { stroke: #4285f4; }
+html[data-style="gemini"] .sw-finish { stroke: #d96570; }
+.sw-pulse { fill: #fff; stroke: var(--accent); stroke-width: 1.5; filter: drop-shadow(0 0 5px var(--accent)); }
+
+/* ---- colour loupe (pdf-loupe.js): 7 × 7 pixels under a round glass, the colour written below */
+.pdf-loupe { position: fixed; left: 0; top: 0; z-index: 905; pointer-events: none; opacity: 0; transition: opacity 120ms ease-out; }
+.pdf-loupe.on { opacity: 1; }
+.pl-glass {
+  position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%; overflow: hidden; background: #fff;
+  box-shadow: 0 0 0 2.5px #fafaf8, 0 0 0 3.5px rgba(0, 0, 0, 0.32), 0 3px 8px rgba(0, 0, 0, 0.2), 0 16px 34px rgba(0, 0, 0, 0.36);
+}
+.pl-glass canvas { display: block; width: 100%; height: 100%; }
+.pl-glass::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 8px 10px 16px -10px rgba(255, 255, 255, 0.8), inset -8px -10px 16px -10px rgba(0, 0, 0, 0.28);
+}
+.pl-mark {
+  position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; translate: -50% -50%; box-sizing: border-box;
+  border: 2px solid #fff; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.7);
+}
+.pl-hex {
+  position: absolute; left: 0; top: 68px; translate: -50% 0; display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px 4px 6px; border-radius: var(--r-pill); background: var(--neutral); color: var(--on-neutral);
+  font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.02em; white-space: nowrap; box-shadow: var(--shadow-md);
+}
+.pl-chip { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--on-neutral) 40%, transparent); }
+html[data-picking] :is(.pdf-page, .pdf-page *) { cursor: crosshair !important; }

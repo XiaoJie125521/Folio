@@ -38,7 +38,9 @@ import { exportNotePdf, exportNoteWord } from './js/note-export.js';
 import { openVaultMenu, openVaultManager } from './js/vaults.js';
 import { ReaderManager } from './js/reader.js';
 import { normalizeAccent, accentInk } from './js/apple-look.js';
-import { effectLevel, initPointerLight } from './js/effects.js';
+import { effectLevel } from './js/effects.js';
+import { showSyncWire, edgePoint } from './js/sync-wire.js';
+import { initWelcomeOptics } from './js/welcome-optics.js';
 import { countTex } from './js/tex-count.js';
 import { explainProblem, preambleOf, packageInsertLine, loadsPackage } from './js/tex-explain.js';
 import { mapLine } from './js/line-map.js';
@@ -121,7 +123,6 @@ async function boot() {
   ctx.state.capture = { ...info.capture, version: info.version };
   ctx.state.theme = resolveTheme(info.settings.appearance.theme);
   applyAppearance({ initial: true });
-  initPointerLight();
   setLanguage(info.settings.general?.language);
 
   // controllers
@@ -151,6 +152,7 @@ async function boot() {
   ctx.ribbon.init();
   wirePdfMoreMenu();
   initTooltips();
+  initWelcomeOptics($('#editorEmpty'));
   ctx.ai = createAI();
 
   wireWindowControls();
@@ -284,13 +286,15 @@ function resolveTheme(pref) {
 }
 
 /**
- * Matches the window colour to the style; the Apple style on macOS also takes the system accent.
- * Other styles (and the PDF pop-out) get no accent override.
+ * Matches the window to the style: the system's glass behind the frame where the main process
+ * turns it on (html[data-glass]), the palette's colour otherwise. The Apple style on macOS also
+ * takes the system accent. The PDF pop-out gets neither.
  */
 function syncWindowLook(style, theme) {
   const root = document.documentElement;
   if (new URLSearchParams(window.location.search).get('pdfPopout') === '1') return;
   Promise.resolve(api.window.look?.({ style, theme })).then((look) => {
+    root.toggleAttribute('data-glass', !!look?.glass);
     if (root.dataset.style !== style) return; // a later switch already ran
     setAppleAccent(style === 'apple' ? look?.accent : null);
   }).catch(() => {});
@@ -1433,9 +1437,9 @@ function renderEmptyRecent(recent) {
     return;
   }
   box.innerHTML = `<div class="empty-recent-title"><span>最近打开</span><button class="er-manage" type="button">管理全部项目</button></div>${recent
-    .slice(0, 5)
+    .slice(0, 6)
     .map(
-      (r) => `<div class="empty-recent-row"><button class="empty-recent-item" data-path="${escapeHtml(r.path)}">${icon('folder')}<span class="er-name">${escapeHtml(r.name || baseName(r.path))}</span><span class="er-path">${escapeHtml(r.path)}</span></button><button class="er-remove" data-remove="${escapeHtml(r.path)}" title="从最近列表中移除" aria-label="从最近列表中移除 ${escapeHtml(r.name || baseName(r.path))}">${icon('close')}</button></div>`
+      (r) => `<div class="empty-recent-row"><button class="empty-recent-item" data-path="${escapeHtml(r.path)}" title="${escapeHtml(r.path)}">${icon('folder')}<span class="er-name">${escapeHtml(r.name || baseName(r.path))}</span><span class="er-path"><bdi>${escapeHtml(r.path)}</bdi></span></button><button class="er-remove" data-remove="${escapeHtml(r.path)}" title="从最近列表中移除" aria-label="从最近列表中移除 ${escapeHtml(r.name || baseName(r.path))}">${icon('close')}</button></div>`
     )
     .join('')}`;
   for (const item of $$('.empty-recent-item', box)) {
@@ -2441,7 +2445,7 @@ function colorizeLog(text) {
 }
 
 /* ----------------------------------------------------------------- goto etc */
-async function gotoLocation({ file, line = 1, column = 1, flash = false, synctex = false } = {}) {
+async function gotoLocation({ file, line = 1, column = 1, flash = false, synctex = false, wireFrom = null } = {}) {
   if (synctex) {
     // SyncTeX answers in the lines the PDF was compiled from; follow edits made since.
     const now = await mapSyncLine(file || ctx.state.activePath, line, true);
@@ -2452,6 +2456,8 @@ async function gotoLocation({ file, line = 1, column = 1, flash = false, synctex
   }
   if (!ctx.state.activePath) return;
   ctx.editor.revealLine(line, column, flash);
+  // A jump from the PDF: draw the wire from the spot that was clicked to the line it led to.
+  if (wireFrom) showSyncWire(wireFrom, () => ctx.editor.linePoint(line));
 }
 
 /* ------------------------------------------------------------------- status */
@@ -3191,7 +3197,9 @@ ctx.app = {
     }
     if (generation !== previewGeneration) return;
     if (!res?.ok) return toast({ type: 'warn', title: '正向定位失败', body: res?.error || '请确认使用 -synctex=1 编译' });
-    ctx.preview.flashAt(res.page, res.x, res.y, res.height || 12, res.width || 0, res.boxes);
+    const landed = ctx.preview.flashAt(res.page, res.x, res.y, res.height || 12, res.width || 0, res.boxes);
+    const sourceLine = line || ctx.editor.lastCursor.line;
+    showSyncWire(() => ctx.editor.linePoint(sourceLine), () => edgePoint(landed, 'left', ctx.preview.stage));
     void api.pdf.popoutFlash?.({ page: res.page, x: res.x, y: res.y, height: res.height || 12, width: res.width || 0, boxes: res.boxes }).catch?.(() => {});
     toast({ type: 'success', title: '已定位到 PDF', body: '第 ' + res.page + ' 页', timeout: 1500 });
   },

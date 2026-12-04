@@ -14,6 +14,7 @@ function applyBootAppearance() {
   if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
   if (style === 'claude' || style === 'apple' || style === 'gemini') root.dataset.style = style;
   if (params.get('bootCompact') === '1') root.setAttribute('data-compact', '');
+  if (params.get('bootGlass') === '1') root.setAttribute('data-glass', '');
   if (params.get('bootReduceMotion') === '1') root.setAttribute('data-reduce-motion', '1');
   const effects = params.get('bootEffects');
   if (effects === 'full' || effects === 'subtle' || effects === 'off') root.dataset.effects = effects;

@@ -2330,6 +2330,21 @@ export class EditorController {
     }
   }
 
+  /**
+   * Where a line is in the window, as { x, y }: just past the end of its text, kept inside the
+   * editor. Null when the line is scrolled out of view or the editor is hidden.
+   */
+  linePoint(line) {
+    const model = this.editor?.getModel();
+    const node = this.editor?.getDomNode();
+    if (!model || !node) return null;
+    const n = Math.max(1, Math.min(model.getLineCount(), line || 1));
+    const p = this.editor.getScrolledVisiblePosition({ lineNumber: n, column: model.getLineMaxColumn(n) });
+    const r = node.getBoundingClientRect();
+    if (!p || !r.width || !r.height || p.top + p.height < 0 || p.top > r.height) return null;
+    return { x: Math.max(r.left + 56, Math.min(r.right - 28, r.left + p.left + 10)), y: r.top + p.top + p.height / 2 };
+  }
+
   revealRange(startLine, endLine) {
     if (!this.editor) return;
     const model = this.editor.getModel();

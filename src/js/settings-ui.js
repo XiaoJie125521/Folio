@@ -365,7 +365,8 @@ export function createSettingsUI() {
       <p class="settings-section-desc">选择适合长时间写作的界面样式与明暗主题，调整界面缩放和 PDF 阅读配色。</p>
       ${group('视觉风格')}
       <div class="setting-card">${selectRow('appearance.uiStyle', '配色', '三套配色共用同一套版式、字体与圆角，各有自己的光效，与明暗主题独立。', [['apple','Apple · 中性灰白'],['claude','Claude · 暖色纸感'],['gemini','Gemini · 冷调蓝灰']])}
-        ${selectRow('appearance.effects', '特效与光效', 'Apple 是玻璃高光与跟随指针的光，Gemini 是流动的渐变光，Claude 是暖光与纸纹；编译时 PDF 四周会亮起对应的光。', [['full','完整'],['subtle','柔和（无动画）'],['off','关闭特效']])}</div>
+        ${selectRow('appearance.effects', '特效与光效', '编译时 PDF 四周会亮起所选配色的光，状态栏显示它的标记；欢迎页有各自的开场动画、点阵和棱纹玻璃，输入框的焦点光也跟随配色。PDF 放大镜的玻璃边缘和源码与 PDF 之间的跳转连线也在这里开关。', [['full','完整'],['subtle','柔和（无动画）'],['off','关闭特效']])}
+        ${document.documentElement.dataset.platform === 'darwin' ? switchRow('appearance.windowGlass', '窗口玻璃', '标题栏、侧栏和状态栏使用系统的窗口材质，会透出窗口后面的颜色；关闭后改用配色的纯色底。') : ''}</div>
       ${group('主题')}
       <div class="theme-cards">
         <button class="theme-card ${s.appearance.theme === 'light' ? 'active' : ''}" data-theme-choice="light">

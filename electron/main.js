@@ -202,6 +202,7 @@ function createWindow() {
     ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
     : (rawTheme === 'light' ? 'light' : 'dark');
   const initialBg = windowBackground(initialStyle, initialTheme);
+  const glass = windowGlassOn(appearance);
 
   win = new BrowserWindow({
     ...bounds,
@@ -209,8 +210,10 @@ function createWindow() {
     minHeight: 680,
     show: false,
     frame: isMac,
-    ...(isMac && { titleBarStyle: 'hiddenInset' }),
-    backgroundColor: initialBg,
+    ...(isMac && { titleBarStyle: 'hiddenInset', trafficLightPosition: trafficLights((appearance.uiScale || 90) / 100) }),
+    // the system's window material shows through the frame; see applyWindowLook
+    ...(glass && { vibrancy: GLASS_MATERIAL, visualEffectState: 'active' }),
+    backgroundColor: glass ? GLASS_CLEAR : initialBg,
     title: 'Folio',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
@@ -228,6 +231,7 @@ function createWindow() {
   const query = new URLSearchParams();
   query.set('bootStyle', initialStyle);
   query.set('bootTheme', initialTheme);
+  if (glass) query.set('bootGlass', '1');
   watchSystemAccent();
   if (appearance.compact) query.set('bootCompact', '1');
   if (appearance.reduceMotion) query.set('bootReduceMotion', '1');
@@ -747,6 +751,7 @@ handle('app:openPath', async (p) => {
 handle('window:setZoom', async (factor) => {
   const f = Math.max(0.75, Math.min(1.5, Number(factor) || 1));
   try { win?.webContents.setZoomFactor(f); } catch {}
+  if (isMac) { try { win?.setWindowButtonPosition(trafficLights(f)); } catch {} }
   return { ok: true, factor: f };
 });
 
@@ -806,20 +811,41 @@ function watchSystemAccent() {
   } catch {}
 }
 
+const GLASS_MATERIAL = 'under-window';
+const GLASS_CLEAR = '#00000000';
+
 /**
- * The window stays opaque in every style. Sidebar vibrancy was tried for the Apple style, but a
- * transparent Electron window leaves trails behind scrolled lists and breaks backdrop blur.
+ * Whether the main window uses the system's window material (macOS vibrancy) behind its frame:
+ * the title bar, format bar, activity bar, sidebar and status bar. Only the editor and the PDF
+ * are solid cards (src/styles/system.css, html[data-glass]). Off in capture mode, so documentation
+ * screenshots do not depend on what is behind the window.
  */
+function windowGlassOn(appearance) {
+  return isMac && !capture.enabled && appearance?.windowGlass !== false;
+}
+
+/** Traffic lights centred in the 40px title bar, which scales with the interface zoom. */
+function trafficLights(zoom) {
+  const z = Math.max(0.75, Math.min(1.5, Number(zoom) || 1));
+  return { x: 14, y: Math.round(20 * z - 7) };
+}
+
+/** Gives the main window the system material, or the palette's opaque colour. */
 function applyWindowLook(target, style, theme) {
-  if (!target || target.isDestroyed()) return;
-  try { target.setBackgroundColor(windowBackground(style, theme)); } catch {}
+  if (!target || target.isDestroyed()) return false;
+  const glass = windowGlassOn(store.get('appearance') || {});
+  try {
+    if (isMac) target.setVibrancy(glass ? GLASS_MATERIAL : null);
+    target.setBackgroundColor(glass ? GLASS_CLEAR : windowBackground(style, theme));
+  } catch {}
+  return glass;
 }
 
 handle('window:look', async (req) => {
   const style = uiStyleOf({ uiStyle: req?.style });
   const theme = req?.theme === 'light' ? 'light' : 'dark';
-  applyWindowLook(win, style, theme);
-  return { accent: style === 'apple' ? systemAccent() : null };
+  const glass = applyWindowLook(win, style, theme);
+  return { accent: style === 'apple' ? systemAccent() : null, glass };
 });
 
 // 'system' hands the choice back to macOS, so prefers-color-scheme (and the follow-system

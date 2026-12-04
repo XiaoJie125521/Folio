@@ -11,6 +11,7 @@ import { openMatrixWizard } from './matrix-wizard.js';
 import { openWordCount } from './word-count.js';
 import { openPackageDoc, commandAt } from './tex-jump.js';
 import { toggleStickyMagnifier } from './pdf-magnifier.js';
+import { togglePdfLoupe } from './pdf-loupe.js';
 import { ctx } from './ctx.js';
 import { $, $$, el, icon, escapeHtml, debounce, toast, joinPath, baseName, extOf } from './util.js';
 import { eventCombo as eventToCombo, normalizeCombo, platformCombo, formatKeys } from './keys.js';
@@ -181,6 +182,9 @@ export function createCommands() {
   register({ id: 'preview.magnifier', title: 'PDF 放大镜（按住 ⌥/Alt 也可以）', group: '预览', icon: 'zoom-in', run: () => {
     const on = toggleStickyMagnifier();
     toast({ type: 'info', title: on ? '放大镜已打开：在 PDF 上移动鼠标，按 Esc 关闭' : '放大镜已关闭', timeout: 2200 });
+  } });
+  register({ id: 'preview.pickColor', title: 'PDF 取色（单击复制色值，⇧ 单击复制 \\definecolor）', group: '预览', icon: 'pipette', run: () => {
+    if (togglePdfLoupe()) toast({ type: 'info', title: '取色已打开：在 PDF 上单击复制色值，按 Esc 关闭', timeout: 2600 });
   } });
   register({ id: 'export.word', title: '导出 Word（主文档）', group: '导出', icon: 'download', run: () => ctx.sidebar.show('export') });
   register({ id: 'export.notePdf', title: '把当前笔记导出为 PDF', group: '导出', icon: 'download', run: () => exportActiveNote('pdf') });

@@ -273,10 +273,12 @@ export class PreviewController {
   /**
    * Flash the forward-SyncTeX hit: `boxes` are the typeset lines ({left, top, width, height} in
    * PDF points from the page's top-left); without them, one box at x/y (its top-left).
+   * Returns the first box's element (it lives for the length of the flash), or null.
    */
   flashAt(page, x, y, height = 12, width = 0, boxes = null) {
     const el = this.pageEls.find((p) => Number(p.dataset.page) === page);
-    if (!el) return;
+    if (!el) return null;
+    let first = null;
     this.scrollToPage(page);
     const widthPt = Number(el.dataset.widthPt) || 1;
     const rect = el.getBoundingClientRect();
@@ -292,12 +294,26 @@ export class PreviewController {
       box.style.width = Math.max(12, b.width * scale + 4) + 'px';
       box.style.height = Math.max(6, b.height * scale + 4) + 'px';
       el.appendChild(box);
+      first ||= box;
       setTimeout(() => box.remove(), 1700);
     }
     // vertical center for tall pages
     const stageRect = this.stage.getBoundingClientRect();
     const targetTop = rect.top - stageRect.top + this.stage.scrollTop + y * scale - this.stage.clientHeight / 3;
     this.stage.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    return first;
+  }
+
+  /** A point of a page (in PDF points from its top-left) as a place in the window, kept inside the stage. */
+  pagePoint(page, xPt, yPt) {
+    const el = this.pageEls.find((p) => Number(p.dataset.page) === page);
+    if (!el?.isConnected) return null;
+    const rect = el.getBoundingClientRect();
+    const box = this.stage.getBoundingClientRect();
+    if (!rect.width || !box.width || !box.height) return null;
+    const x = rect.left + (xPt / (Number(el.dataset.widthPt) || 1)) * rect.width;
+    const y = rect.top + (yPt / (Number(el.dataset.heightPt) || 1)) * rect.height;
+    return { x: clamp(x, box.left + 4, box.right - 4), y: clamp(y, box.top + 4, box.bottom - 4) };
   }
 
   async runInverseSync(page, xPt, yPt) {
@@ -319,7 +335,10 @@ export class PreviewController {
       await ctx.api.pdf.popoutGoto({ file: res.file, line: res.line, column: Math.max(1, res.column || 1), flash: true, synctex: true });
       return;
     }
-    ctx.cmd('editor.goto', { file: res.file, line: res.line, column: Math.max(1, res.column || 1), flash: true, synctex: true });
+    ctx.cmd('editor.goto', {
+      file: res.file, line: res.line, column: Math.max(1, res.column || 1), flash: true, synctex: true,
+      wireFrom: () => this.pagePoint(page, xPt, yPt)
+    });
   }
 
   async onDoubleClick(event) {

@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS = {
     compact: false,
     reduceMotion: false,
     effects: 'full',
+    windowGlass: true,
     pdfInvertInDark: true,
     pdfZoom: 100,
     pdfFitWidth: true,

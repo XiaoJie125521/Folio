@@ -1,0 +1,92 @@
+/* ============================================================================
+   Folio · Adobe Spectrum 2 design tokens (subset)
+
+   Source: @spectrum-css/tokens 16.0.2, dist/index.css
+           https://github.com/adobe/spectrum-css  ·  Apache License 2.0
+   Copyright Adobe. See THIRD_PARTY_NOTICES.md.
+
+   Only the tokens Folio's design system (system.css) reads are kept: the
+   desktop ("medium") scale for sizes, type, radii, spacing, motion, and the
+   light / dark drop-shadow colours. Values are copied unchanged; the
+   selectors are Folio's (:root and html[data-theme]) in place of .spectrum,
+   .spectrum--medium, .spectrum--light and .spectrum--dark. Spectrum's colour
+   palette is not used: Folio's colours come from apple.css, claude.css and
+   gemini.css. Generated file; regenerate it instead of editing by hand.
+   ========================================================================== */
+
+:root {
+  /* .spectrum */
+  --spectrum-corner-radius-75: 4px;
+  --spectrum-corner-radius-300: 6px;
+  --spectrum-corner-radius-400: 7px;
+  --spectrum-corner-radius-500: 8px;
+  --spectrum-corner-radius-700: 10px;
+  --spectrum-corner-radius-800: 16px;
+  --spectrum-spacing-50: 2px;
+  --spectrum-spacing-75: 4px;
+  --spectrum-spacing-100: 8px;
+  --spectrum-spacing-200: 12px;
+  --spectrum-spacing-300: 16px;
+  --spectrum-spacing-400: 24px;
+  --spectrum-drop-shadow-x: 0px;
+  --spectrum-animation-duration-100: 130ms;
+  --spectrum-animation-duration-200: 160ms;
+  --spectrum-animation-duration-400: 220ms;
+  --spectrum-animation-duration-600: 300ms;
+  --spectrum-animation-ease-in-out: cubic-bezier(0.45, 0, 0.4, 1);
+  --spectrum-animation-ease-out: cubic-bezier(0, 0, 0.4, 1);
+  --spectrum-focus-indicator-thickness: 2px;
+  --spectrum-focus-indicator-gap: 2px;
+  --spectrum-regular-font-weight: 400;
+  --spectrum-medium-font-weight: 500;
+  --spectrum-bold-font-weight: 700;
+
+  /* .spectrum--medium */
+  --spectrum-component-height-50: 20px;
+  --spectrum-component-height-75: 24px;
+  --spectrum-component-height-100: 32px;
+  --spectrum-component-height-200: 40px;
+  --spectrum-font-size-50: 11px;
+  --spectrum-font-size-75: 12px;
+  --spectrum-font-size-100: 14px;
+  --spectrum-font-size-200: 16px;
+  --spectrum-font-size-300: 18px;
+  --spectrum-font-size-500: 22px;
+  --spectrum-font-size-700: 28px;
+  --spectrum-font-size-900: 36px;
+  --spectrum-workflow-icon-size-50: 14px;
+  --spectrum-workflow-icon-size-75: 16px;
+  --spectrum-workflow-icon-size-100: 20px;
+  --spectrum-drop-shadow-y: 1px;
+  --spectrum-drop-shadow-blur: 4px;
+  --spectrum-component-pill-edge-to-text-75: 13px;
+  --spectrum-component-pill-edge-to-text-100: 16px;
+  --spectrum-switch-control-width-medium: 26px;
+  --spectrum-switch-control-height-medium: 14px;
+}
+
+/* .spectrum--light */
+html[data-theme="light"] {
+  --spectrum-drop-shadow-color-100-rgb: 0, 0, 0;
+  --spectrum-drop-shadow-color-100-opacity: 0.12;
+  --spectrum-drop-shadow-color-100: rgb(var(--spectrum-drop-shadow-color-100-rgb), var(--spectrum-drop-shadow-color-100-opacity));
+  --spectrum-drop-shadow-color-200-rgb: 0, 0, 0;
+  --spectrum-drop-shadow-color-200-opacity: 0.16;
+  --spectrum-drop-shadow-color-200: rgb(var(--spectrum-drop-shadow-color-200-rgb), var(--spectrum-drop-shadow-color-200-opacity));
+  --spectrum-drop-shadow-color-300-rgb: 0, 0, 0;
+  --spectrum-drop-shadow-color-300-opacity: 0.2;
+  --spectrum-drop-shadow-color-300: rgb(var(--spectrum-drop-shadow-color-300-rgb), var(--spectrum-drop-shadow-color-300-opacity));
+}
+
+/* .spectrum--dark */
+html[data-theme="dark"] {
+  --spectrum-drop-shadow-color-100-rgb: 0, 0, 0;
+  --spectrum-drop-shadow-color-100-opacity: 0.36;
+  --spectrum-drop-shadow-color-100: rgb(var(--spectrum-drop-shadow-color-100-rgb), var(--spectrum-drop-shadow-color-100-opacity));
+  --spectrum-drop-shadow-color-200-rgb: 0, 0, 0;
+  --spectrum-drop-shadow-color-200-opacity: 0.48;
+  --spectrum-drop-shadow-color-200: rgb(var(--spectrum-drop-shadow-color-200-rgb), var(--spectrum-drop-shadow-color-200-opacity));
+  --spectrum-drop-shadow-color-300-rgb: 0, 0, 0;
+  --spectrum-drop-shadow-color-300-opacity: 0.6;
+  --spectrum-drop-shadow-color-300: rgb(var(--spectrum-drop-shadow-color-300-rgb), var(--spectrum-drop-shadow-color-300-opacity));
+}

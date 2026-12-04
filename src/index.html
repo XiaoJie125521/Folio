@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="./styles/claude.css" />
     <link rel="stylesheet" href="./styles/apple.css" />
     <link rel="stylesheet" href="./styles/gemini.css" />
+    <link rel="stylesheet" href="./styles/spectrum.css" />
     <link rel="stylesheet" href="./styles/system.css" />
     <link rel="stylesheet" href="./styles/markdown.css" />
     <link rel="stylesheet" href="./styles/effects.css" />
@@ -70,6 +71,7 @@
         <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4.5 11A7.5 7.5 0 0 1 18.2 7.5"/><path d="M18.8 3.8v3.9h-3.9"/><path d="M19.5 13A7.5 7.5 0 0 1 5.8 16.5"/><path d="M5.2 20.2v-3.9h3.9"/></symbol>
         <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/><path d="M17.5 13.5v3a3.5 3.5 0 0 1-3.5 3.5H8a3.5 3.5 0 0 1-3.5-3.5V10A3.5 3.5 0 0 1 8 6.5h3"/></symbol>
         <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M15.6 15.6 20 20"/><path d="M10.8 8v5.6"/><path d="M8 10.8h5.6"/></symbol>
+        <symbol id="i-pipette" viewBox="0 0 24 24"><path d="m12 9-8.4 8.4a2 2 0 0 0-.6 1.4v1.4a2 2 0 0 1-.6 1.4 2 2 0 0 1 1.4-.6h1.4a2 2 0 0 0 1.4-.6L15 12"/><path d="m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z"/></symbol>
         <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="M15.6 15.6 20 20"/><path d="M8 10.8h5.6"/></symbol>
         <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 14 10"/><path d="M10 19.5H4.5V14"/><path d="M4.5 19.5 10 14"/></symbol>
         <symbol id="i-present" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="3.5"/><path d="M12 16v4"/><path d="M8.5 20h7"/><path d="M10.5 8.3v3.4a.5.5 0 0 0 .8.4l2.6-1.7a.5.5 0 0 0 0-.8l-2.6-1.7a.5.5 0 0 0-.8.4z"/></symbol>
@@ -346,6 +348,8 @@
               <button class="icon-btn sm" data-cmd="preview.present" title="从当前页演示 (Shift+F5)" aria-label="从当前页演示"><svg aria-hidden="true" class="ico"><use href="#i-present" /></svg></button>
               <button class="icon-btn sm" data-cmd="preview.fullscreen" title="全屏阅读 PDF (Shift+F11)" aria-label="全屏阅读 PDF"><svg aria-hidden="true" class="ico"><use href="#i-fullscreen" /></svg></button>
               <button class="icon-btn sm" data-cmd="preview.invert" data-menu-sep id="invertBtn" title="夜间护眼反色" aria-label="夜间护眼反色"><svg aria-hidden="true" class="ico"><use href="#i-moon" /></svg></button>
+              <button class="icon-btn sm" data-cmd="preview.magnifier" data-menu-sep title="放大镜（按住 ⌥ / Alt 也可以）" aria-label="放大镜（按住 ⌥ / Alt 也可以）"><svg aria-hidden="true" class="ico"><use href="#i-zoom-in" /></svg></button>
+              <button class="icon-btn sm" data-cmd="preview.pickColor" title="从 PDF 取色" aria-label="从 PDF 取色"><svg aria-hidden="true" class="ico"><use href="#i-pipette" /></svg></button>
               <button class="icon-btn sm" data-cmd="preview.refresh" data-menu-sep title="刷新预览" aria-label="刷新预览"><svg aria-hidden="true" class="ico"><use href="#i-refresh" /></svg></button>
               <button class="icon-btn sm" data-cmd="preview.external" title="用外部程序打开 PDF" aria-label="用外部程序打开 PDF"><svg aria-hidden="true" class="ico"><use href="#i-external" /></svg></button>
               <button class="icon-btn sm" data-cmd="preview.open" title="打开 PDF" aria-label="打开 PDF"><svg aria-hidden="true" class="ico"><use href="#i-files" /></svg></button>
