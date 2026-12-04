@@ -369,14 +369,13 @@ html[data-style="claude"]:not([data-effects="off"]) .editor-empty h2::before {
 }
 
 /* ============================================================================
-   Optics: the welcome page's dot field, reeded glass and tilting cards, the
-   SyncTeX wire and the colour loupe. (The PDF lens is in layout.css, next to
-   the page it enlarges.) Colours come from the palette in use; 关闭 turns the
-   field, the glass, the tilt and the wire off, and reduced motion keeps what
-   is still.
+   Optics: the welcome page's dot field and tilting cards, the SyncTeX wire
+   and the colour loupe. (The PDF lens is in layout.css, next to the page it
+   enlarges.) Colours come from the palette in use; 关闭 turns the field, the
+   tilt and the wire off, and reduced motion keeps what is still.
    ========================================================================== */
 
-/* ---- dot field and reeded glass: one canvas behind the welcome text (welcome-optics.js) */
+/* ---- dot field: one canvas behind the welcome text (welcome-optics.js) */
 .empty-field {
   position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
   /* thinner behind the text in the middle, full towards the edges */

@@ -1,6 +1,6 @@
 continuity-craft (https://github.com/WoYun520/continuity-craft)
-Folio's optical effects (the PDF lens, the colour loupe, the SyncTeX wire and the welcome page's dot field,
-reeded glass and tilting cards) are written after its optics demos, src/demos/engine-5-6.js.
+Folio's optical effects (the PDF lens, the colour loupe, the SyncTeX wire and the welcome page's dot field
+and tilting cards) are written after its optics demos, src/demos/engine-5-6.js.
 
 MIT License
 

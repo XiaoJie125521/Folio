@@ -1,8 +1,8 @@
 /**
- * Shared pieces of Folio's optical effects (the PDF lens, the welcome page's dot field and reeded
- * glass). The shaders that use these follow continuity-craft's optics demos (MIT, see
- * THIRD_PARTY_NOTICES.md): a rounded-box distance field, a bevel that bends the view, and red and
- * blue bent a little more and less than green.
+ * Shared pieces of Folio's optical effects (the PDF lens and the welcome page's dot field).
+ * The shaders that use these follow continuity-craft's optics demos (MIT, see
+ * THIRD_PARTY_NOTICES.md): a rounded-box distance field, a bevel that bends the view, and red
+ * and blue bent a little more and less than green.
  */
 
 /** A full-canvas quad; `v_uv` runs 0..1 from the bottom-left corner. */
