@@ -939,7 +939,7 @@ export class Sidebar {
           { label: '升一级（连同子节）', icon: 'arrow-up', onClick: () => shiftSectionAt(file, line, -1) },
           { label: '降一级（连同子节）', icon: 'arrow-down', onClick: () => shiftSectionAt(file, line, 1) },
           { separator: true },
-          { label: '选中整节', icon: 'square-pen', onClick: () => selectSectionAt(file, line) }
+          { label: '选中整节', icon: 'select-all', onClick: () => selectSectionAt(file, line) }
         ]);
       });
     }
@@ -1238,7 +1238,7 @@ export class Sidebar {
           <span class="h-reason">${escapeHtml(reasonLabel[item.reason] || item.reason)}</span>
           <span class="h-file">${escapeHtml(item.file)}</span>
           <span class="row-actions">
-            <button class="icon-btn" data-act="diff" title="对比差异">${icon('code')}</button>
+            <button class="icon-btn" data-act="diff" title="对比差异">${icon('diff')}</button>
             <button class="icon-btn" data-act="restore" title="恢复此快照">${icon('history')}</button>
           </span>
         </div>`;
@@ -1492,7 +1492,7 @@ export class Sidebar {
           <div class="row">
             <button class="btn btn-sm btn-primary" id="aiSend" style="flex:1">${icon('send')} 发送</button>
             <button class="btn btn-sm hidden" id="aiCancel" title="取消当前请求">取消</button>
-            <button class="btn btn-sm" id="aiOcr" title="从剪贴板图片识别公式">${icon('image')}</button>
+            <button class="btn btn-sm" id="aiOcr" title="从剪贴板图片识别公式">${icon('formula-scan')}</button>
           </div>
         </div>
         <div class="ai-thread" id="aiThread"></div>

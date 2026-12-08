@@ -31,7 +31,7 @@ const MIRRORS = [
 const SECTIONS = [
   { id: 'editor', title: '编辑器与交互', icon: 'code', group: '工作区' },
   { id: 'build', title: '编译与预览', icon: 'play', group: '工作区' },
-  { id: 'tex', title: '宏包与 TeX 环境', icon: 'layers', group: '工作区' },
+  { id: 'tex', title: '宏包与 TeX 环境', icon: 'package', group: '工作区' },
   { id: 'ai', title: 'Ask 模式 AI 设置', icon: 'sparkles', group: '智能' },
   { id: 'agent', title: 'Agent 模式 AI 设置', icon: 'sliders', group: '智能' },
   { id: 'appearance', title: '外观与主题', icon: 'palette', group: '个性化' },

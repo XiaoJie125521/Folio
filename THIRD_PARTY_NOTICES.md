@@ -66,7 +66,7 @@ quiver copyright (c) 2018 varkor, MIT License: [src/public/quiver/LICENSE](src/p
 
 ## Lucide
 
-Interface icons are drawn from Lucide 1.72.0 (https://lucide.dev), Copyright (c) Lucide Icons and Contributors, ISC License; portions derived from Feather (MIT). License text: [docs/licenses/Lucide-LICENSE.txt](docs/licenses/Lucide-LICENSE.txt). The `emph`, `tt`, `restore` and punctuation glyphs are original Folio drawings.
+Interface icons are drawn from Lucide 1.72.0 (https://lucide.dev), Copyright (c) Lucide Icons and Contributors, ISC License; portions derived from Feather (MIT). License text: [docs/licenses/Lucide-LICENSE.txt](docs/licenses/Lucide-LICENSE.txt). The `emph`, `tt`, `restore`, punctuation, `ribbon`, `word-count`, `auto-compile`, `focus`, `popout`, `page-break`, `noindent`, `vspace`, `blank-lines`, `align-columns`, `formula-scan`, `sync-to-pdf` and `sync-to-code` glyphs are original Folio drawings in Lucide's style.
 
 ## Spectrum
 

@@ -52,8 +52,8 @@ export function createCommands() {
   register({ id: 'doc.open', title: '打开文件 / PDF', group: '文件', icon: 'file', keys: 'Ctrl+Shift+O', run: (path) => ctx.app.openTarget(path) });
   register({ id: 'preview.open', title: '打开 PDF', group: '预览', icon: 'paper', run: () => ctx.app.openPdf() });
   register({ id: 'doc.new', title: '新建 LaTeX 文件', group: '文件', icon: 'plus', run: () => ctx.app.newDocument() });
-  register({ id: 'doc.save', title: '保存', group: '文件', icon: 'download', keys: 'Ctrl+S', run: () => ctx.app.saveDocument() });
-  register({ id: 'doc.saveAll', title: '全部保存', group: '文件', icon: 'download', keys: 'Ctrl+Shift+S', run: () => ctx.app.saveAll() });
+  register({ id: 'doc.save', title: '保存', group: '文件', icon: 'save', keys: 'Ctrl+S', run: () => ctx.app.saveDocument() });
+  register({ id: 'doc.saveAll', title: '全部保存', group: '文件', icon: 'save', keys: 'Ctrl+Shift+S', run: () => ctx.app.saveAll() });
   register({ id: 'doc.close', title: '关闭当前文件', group: '文件', icon: 'close', keys: 'Ctrl+W', run: (path) => ctx.app.closeDocument(path) });
   register({ id: 'doc.reload', title: '从磁盘重新载入', group: '文件', icon: 'refresh', run: (path) => ctx.app.reloadDocument(path) });
   register({ id: 'doc.markDirty', title: '标记为已修改', group: '文件', icon: 'pencil', hidden: true, run: () => ctx.app.markDirty() });
@@ -80,18 +80,18 @@ export function createCommands() {
   });
   register({ id: 'synctex.forward', title: '正向定位到 PDF', group: '预览', icon: 'target', hidden: true, run: (line) => ctx.app.synctexForward(line) });
   register({ id: 'build.lint', title: 'ChkTeX 语法检查', group: '编译', icon: 'shield', run: () => ctx.app.runLint() });
-  register({ id: 'export.latexdiff', title: '导出 LaTeXdiff 对比 PDF', group: '编译', icon: 'code', run: () => ctx.app.exportLatexdiff() });
+  register({ id: 'export.latexdiff', title: '导出 LaTeXdiff 对比 PDF', group: '编译', icon: 'diff', run: () => ctx.app.exportLatexdiff() });
 
   /* ----------------------------------------------------------------- view */
   register({ id: 'view.toggleSidebar', title: '折叠 / 展开侧边栏', group: '视图', icon: 'panel-left', keys: 'Ctrl+Alt+1', run: () => ctx.app.toggleSidebar() });
-  register({ id: 'view.toggleRibbon', title: '显示 / 隐藏格式工具栏', group: '视图', icon: 'type', run: () => ctx.app.toggleRibbon() });
+  register({ id: 'view.toggleRibbon', title: '显示 / 隐藏格式工具栏', group: '视图', icon: 'ribbon', run: () => ctx.app.toggleRibbon() });
   register({ id: 'view.togglePreview', title: '折叠 / 展开 PDF 预览', group: '视图', icon: 'panel-right', keys: 'Ctrl+Alt+2', run: () => ctx.app.togglePreview() });
   register({ id: 'view.toggleVisualMode', title: '切换可视模式', group: '视图', icon: 'eye', run: async () => { const on = await ctx.visual?.toggle(); toast({ type: 'info', title: on ? '可视模式已开启' : '可视模式已关闭', body: on ? '光标所在行显示源码，其余行显示符号和格式' : '', timeout: 1800 }); ctx.ribbon?.refresh?.(); } });
   register({ id: 'view.toggleWordWrap', title: '切换自动换行', group: '视图', icon: 'wrap', keys: 'Alt+Z', run: () => ctx.app.toggleWordWrap() });
-  register({ id: 'view.livePreview', title: '开关自动编译', group: '视图', icon: 'eye', run: () => ctx.app.toggleLivePreview() });
+  register({ id: 'view.livePreview', title: '开关自动编译', group: '视图', icon: 'auto-compile', run: () => ctx.app.toggleLivePreview() });
   register({ id: 'view.toggleTheme', title: '切换昼 / 夜主题', group: '视图', icon: 'moon', keys: 'Ctrl+Shift+L', run: () => ctx.app.toggleTheme() });
   register({ id: 'view.sidebar', title: '显示侧边栏面板', group: '视图', icon: 'layers', run: (panel) => ctx.sidebar.show(panel) });
-  register({ id: 'view.focusMode', title: '专注模式（折叠两侧）', group: '视图', icon: 'target', keys: 'F11', run: () => ctx.app.toggleFocusMode() });
+  register({ id: 'view.focusMode', title: '专注模式（折叠两侧）', group: '视图', icon: 'focus', keys: 'F11', run: () => ctx.app.toggleFocusMode() });
   register({ id: 'view.shortcuts', title: '快捷键一览', group: '视图', icon: 'keyboard', run: () => ctx.dialogs.openShortcuts() });
 
   /* -------------------------------------------------------------- preview */
@@ -105,7 +105,7 @@ export function createCommands() {
   register({ id: 'preview.present', title: '从当前页演示 PDF', group: '预览', icon: 'present', keys: 'Shift+F5', run: () => startPresentation() });
   register({ id: 'preview.presentStart', title: '从第一页演示 PDF', group: '预览', icon: 'present', run: () => startPresentation(1) });
   register({ id: 'preview.fullscreen', title: '全屏阅读 PDF', group: '预览', icon: 'fullscreen', keys: 'Shift+F11', run: () => togglePdfFullscreen() });
-  register({ id: 'preview.popout', title: '在独立窗口打开 PDF 预览', group: '预览', icon: 'restore', run: () => ctx.app.openPdfPopout?.() });
+  register({ id: 'preview.popout', title: '在独立窗口打开 PDF 预览', group: '预览', icon: 'popout', run: () => ctx.app.openPdfPopout?.() });
   register({ id: 'preview.external', title: '用系统默认程序打开 PDF', group: '预览', icon: 'external', run: () => ctx.app.openPdfExternal() });
 
   /* --------------------------------------------------------------- editor */
@@ -114,9 +114,9 @@ export function createCommands() {
   register({ id: 'editor.find', title: '在当前文件中查找', group: '编辑', icon: 'search', keys: 'Ctrl+F', run: () => ctx.app.findInFile() });
   register({ id: 'editor.replace', title: '在当前文件中替换', group: '编辑', icon: 'refresh', keys: 'Ctrl+H', run: () => ctx.app.replaceInFile() });
   register({ id: 'editor.gotoLine', title: '跳转到行', group: '编辑', icon: 'target', keys: 'Ctrl+G', run: () => ctx.app.gotoLinePrompt() });
-  register({ id: 'editor.selectAll', title: '全选', group: '编辑', icon: 'copy', hidden: true, run: () => ctx.editor?.editor.trigger('folio', 'editor.action.selectAll') });
+  register({ id: 'editor.selectAll', title: '全选', group: '编辑', icon: 'select-all', hidden: true, run: () => ctx.editor?.editor.trigger('folio', 'editor.action.selectAll') });
   register({ id: 'editor.insertSnippet', title: '插入代码片段', group: '编辑', icon: 'code', run: () => ctx.app.triggerSuggest() });
-  register({ id: 'editor.comment', title: '注释 / 取消注释', group: '编辑', icon: 'code', keys: 'Ctrl+/', run: () => ctx.app.toggleComment() });
+  register({ id: 'editor.comment', title: '注释 / 取消注释', group: '编辑', icon: 'percent', keys: 'Ctrl+/', run: () => ctx.app.toggleComment() });
   register({ id: 'editor.duplicateLine', title: '复制当前行', group: '编辑', icon: 'copy', keys: 'Shift+Alt+Down', run: () => ctx.app.duplicateLine() });
 
   /* ------------------------------------------------------------- formatting */
@@ -126,13 +126,13 @@ export function createCommands() {
   register({ id: 'format.strike', title: '删除线', group: '格式', icon: 'strike', run: () => ctx.editor.wrapSelection('strike') });
   register({ id: 'format.emph', title: '强调', group: '格式', icon: 'emph', run: () => ctx.editor.wrapSelection('emph') });
   register({ id: 'format.texttt', title: '等宽字体', group: '格式', icon: 'tt', run: () => ctx.editor.wrapSelection('texttt') });
-  register({ id: 'format.size', title: '设置字号', group: '格式', icon: 'type', run: (size) => ctx.app.applyFontSize(size) });
+  register({ id: 'format.size', title: '设置字号', group: '格式', icon: 'font-size', run: (size) => ctx.app.applyFontSize(size) });
   register({ id: 'format.section', title: '插入章节命令', group: '格式', icon: 'outline', run: (anchor) => ctx.app.insertSection(anchor) });
   register({ id: 'format.beautify', title: '一键整理格式', group: '整理', icon: 'wand', run: () => ctx.app.beautify() });
   register({ id: 'format.punctHalf', title: '中文标点 → 英文标点', group: '整理', icon: 'punct-half', run: () => ctx.app.normalizePunctuation('half') });
   register({ id: 'format.punctFull', title: '英文标点 → 中文标点', group: '整理', icon: 'punct-full', run: () => ctx.app.normalizePunctuation('full') });
   register({ id: 'format.displaystyle', title: '行内公式 \\displaystyle 化', group: '整理', icon: 'sigma', run: () => ctx.app.applyDisplayStyle() });
-  register({ id: 'format.cleanBlank', title: '压缩多余空行', group: '整理', icon: 'layers', run: () => ctx.app.collapseBlankLines() });
+  register({ id: 'format.cleanBlank', title: '压缩多余空行', group: '整理', icon: 'blank-lines', run: () => ctx.app.collapseBlankLines() });
 
   /* ---------------------------------------------------------------- insert */
   register({ id: 'insert.image', title: '插入图片', group: '插入', icon: 'image', run: () => ctx.dialogs.openImageDialog() });
@@ -154,7 +154,7 @@ export function createCommands() {
     register({ id: 'insert.algorithm', title: '插入伪代码块', group: '插入', icon: 'algorithm', run: () => ctx.dialogs.openCodeDialog('algorithm') });
   register({ id: 'insert.cite', title: '插入文献引用', group: '插入', icon: 'book', keys: 'Ctrl+Shift+C', run: (key) => ctx.dialogs.openCitePicker(key) });
   register({ id: 'insert.symbols', title: '显示数学符号面板（侧边栏）', group: '插入', icon: 'omega', run: () => ctx.sidebar.show('symbols') });
-  register({ id: 'insert.environment', title: '插入环境', group: '插入', icon: 'code', run: () => ctx.dialogs.openEnvironmentPicker() });
+  register({ id: 'insert.environment', title: '插入环境', group: '插入', icon: 'environment', run: () => ctx.dialogs.openEnvironmentPicker() });
   register({ id: 'insert.footnote', title: '插入脚注', group: '插入', icon: 'message', run: () => ctx.app.wrapWith('\\footnote') });
   register({ id: 'insert.list', title: '插入列表环境', group: '插入', icon: 'list-ul', run: (kind) => ctx.app.insertList(kind) });
   register({ id: 'insert.align', title: '对齐方式', group: '插入', icon: 'align-left', run: (kind) => ctx.app.insertAlignment(kind) });
@@ -169,7 +169,7 @@ export function createCommands() {
   register({ id: 'edit.sectionPromote', title: '章节升一级（选区或光标所在的节）', group: '编辑', icon: 'arrow-up', run: () => shiftSectionAtCursor(-1) });
   register({ id: 'edit.sectionDemote', title: '章节降一级（选区或光标所在的节）', group: '编辑', icon: 'arrow-down', run: () => shiftSectionAtCursor(1) });
   register({ id: 'insert.matrix', title: '插入矩阵…', group: '插入', icon: 'matrix', run: () => openMatrixWizard() });
-  register({ id: 'tools.wordCount', title: '字数统计', group: '工具', icon: 'type', run: () => openWordCount() });
+  register({ id: 'tools.wordCount', title: '字数统计', group: '工具', icon: 'word-count', run: () => openWordCount() });
   register({ id: 'tools.texdoc', title: '打开宏包文档（texdoc）…', group: '工具', icon: 'book', run: async () => {
     const editor = ctx.editor?.editor;
     const model = editor?.getModel();
@@ -186,9 +186,9 @@ export function createCommands() {
   register({ id: 'preview.pickColor', title: 'PDF 取色（单击复制色值，⇧ 单击复制 \\definecolor）', group: '预览', icon: 'pipette', run: () => {
     if (togglePdfLoupe()) toast({ type: 'info', title: '取色已打开：在 PDF 上单击复制色值，按 Esc 关闭', timeout: 2600 });
   } });
-  register({ id: 'export.word', title: '导出 Word（主文档）', group: '导出', icon: 'download', run: () => ctx.sidebar.show('export') });
-  register({ id: 'export.notePdf', title: '把当前笔记导出为 PDF', group: '导出', icon: 'download', run: () => exportActiveNote('pdf') });
-  register({ id: 'export.noteWord', title: '把当前笔记导出为 Word', group: '导出', icon: 'download', run: () => exportActiveNote('word') });
+  register({ id: 'export.word', title: '导出 Word（主文档）', group: '导出', icon: 'export', run: () => ctx.sidebar.show('export') });
+  register({ id: 'export.notePdf', title: '把当前笔记导出为 PDF', group: '导出', icon: 'export', run: () => exportActiveNote('pdf') });
+  register({ id: 'export.noteWord', title: '把当前笔记导出为 Word', group: '导出', icon: 'export', run: () => exportActiveNote('word') });
   register({ id: 'export.bib', title: 'DOI / arXiv 抓取 BibTeX', group: '导出', icon: 'download', run: () => ctx.dialogs.openDoiFetch() });
 
   /* -------------------------------------------------------------------- AI */
@@ -199,9 +199,9 @@ export function createCommands() {
   register({ id: 'ai.customSelection', title: '自定义 AI 指令（选区）', group: 'AI', icon: 'sparkles', hidden: true, run: () => ctx.ai.runCustom({ target: 'selection' }) });
   register({ id: 'ai.explain', title: 'AI 解释选中内容', group: 'AI', icon: 'message', run: () => ctx.ai.explainSelection() });
   register({ id: 'ai.polish', title: 'AI 润色当前段落', group: 'AI', icon: 'wand', run: () => ctx.ai.polishParagraph() });
-  register({ id: 'ai.translate', title: 'AI 中英学术互译', group: 'AI', icon: 'code', run: () => ctx.ai.translateSelection() });
+  register({ id: 'ai.translate', title: 'AI 中英学术互译', group: 'AI', icon: 'translate', run: () => ctx.ai.translateSelection() });
   register({ id: 'ai.tableFromText', title: 'AI 从文本生成表格', group: 'AI', icon: 'table', run: () => ctx.ai.tableFromText() });
-  register({ id: 'ai.ocr', title: '从剪贴板截图识别公式', group: 'AI', icon: 'image', run: () => ctx.ai.ocrFromClipboard() });
+  register({ id: 'ai.ocr', title: '从剪贴板截图识别公式', group: 'AI', icon: 'formula-scan', run: () => ctx.ai.ocrFromClipboard() });
   register({ id: 'ai.freeform', title: 'AI 自由提问', group: 'AI', icon: 'send', hidden: true, run: (opts) => ctx.ai.freeform(opts) });
   register({ id: 'ai.resultAction', title: 'AI 结果操作', group: 'AI', icon: 'check', hidden: true, run: (opts) => ctx.ai.resultAction(opts) });
   register({ id: 'ai.fixProblem', title: 'AI 诊断编译错误', group: 'AI', icon: 'sparkles', run: () => ctx.ai.fixProblems() });

@@ -73,7 +73,7 @@ export function createRibbon() {
           { label: 'LuaLaTeX · 现代引擎', icon: 'play', checked: cur === 'lualatex', onClick: () => setOlCompiler('lualatex') },
           { label: 'LaTeX', icon: 'play', checked: cur === 'latex', onClick: () => setOlCompiler('latex') },
           { separator: true },
-          { label: '保存时触发云端编译', icon: 'download', checked: s.build.buildOnSave, onClick: () => ctx.api.settings.set('build.buildOnSave', !s.build.buildOnSave) },
+          { label: '保存时触发云端编译', icon: 'save', checked: s.build.buildOnSave, onClick: () => ctx.api.settings.set('build.buildOnSave', !s.build.buildOnSave) },
           { label: '清除云端编译缓存并重编', icon: 'broom', onClick: () => ctx.cmd('build.clean', false) },
           { separator: true },
           { label: 'Overleaf 项目设置…', icon: 'sliders', onClick: () => ctx.app.openOverleafSettings?.() }
@@ -102,8 +102,8 @@ export function createRibbon() {
         { label: `Biber（biblatex）`, checked: s.build.bibliography === 'biber', onClick: () => ctx.api.settings.set('build.bibliography', 'biber') },
         { label: `BibTeX（传统）`, checked: s.build.bibliography === 'bibtex', onClick: () => ctx.api.settings.set('build.bibliography', 'bibtex') },
         { separator: true },
-        { label: '自动编译', icon: 'eye', checked: s.build.livePreview, key: '自动', onClick: () => ctx.cmd('view.livePreview') },
-        { label: '保存时自动编译', icon: 'download', checked: s.build.buildOnSave, onClick: () => ctx.api.settings.set('build.buildOnSave', !s.build.buildOnSave) },
+        { label: '自动编译', icon: 'auto-compile', checked: s.build.livePreview, key: '自动', onClick: () => ctx.cmd('view.livePreview') },
+        { label: '保存时自动编译', icon: 'save', checked: s.build.buildOnSave, onClick: () => ctx.api.settings.set('build.buildOnSave', !s.build.buildOnSave) },
         { label: '自动编译用轻量模式', icon: 'auto-build', checked: s.build.lightAuto !== false, onClick: () => ctx.api.settings.set('build.lightAuto', s.build.lightAuto === false) },
         { label: '轻量编译时用草稿图片', icon: 'image', checked: !!s.build.draftImages, onClick: () => ctx.api.settings.set('build.draftImages', !s.build.draftImages) },
         { separator: true },
@@ -171,17 +171,17 @@ export function createRibbon() {
       { label: '居中 center', icon: 'align-center', onClick: () => ctx.cmd('insert.align', 'center') },
       { label: '右对齐 flushright', icon: 'align-right', onClick: () => ctx.cmd('insert.align', 'flushright') },
       { separator: true },
-      { label: '取消段落缩进 \\noindent', icon: 'type', onClick: () => ctx.editor.insertText('\\noindent ') },
-      { label: '强制换行 \\\\', icon: 'type', onClick: () => ctx.editor.insertText('\\\\\n') }
+      { label: '取消段落缩进 \\noindent', icon: 'noindent', onClick: () => ctx.editor.insertText('\\noindent ') },
+      { label: '强制换行 \\\\', icon: 'line-break', onClick: () => ctx.editor.insertText('\\\\\n') }
     ],
     spacing: () => [
-      { label: '单倍行距 \\singlespacing', icon: 'layers', onClick: () => ctx.editor.insertText('\\singlespacing ') },
-      { label: '1.5 倍行距 \\onehalfspacing', icon: 'layers', onClick: () => ctx.editor.insertText('\\onehalfspacing ') },
-      { label: '双倍行距 \\doublespacing', icon: 'layers', onClick: () => ctx.editor.insertText('\\doublespacing ') },
+      { label: '单倍行距 \\singlespacing', icon: 'line-spacing', onClick: () => ctx.editor.insertText('\\singlespacing ') },
+      { label: '1.5 倍行距 \\onehalfspacing', icon: 'line-spacing', onClick: () => ctx.editor.insertText('\\onehalfspacing ') },
+      { label: '双倍行距 \\doublespacing', icon: 'line-spacing', onClick: () => ctx.editor.insertText('\\doublespacing ') },
       { separator: true },
-      { label: '垂直间距 \\vspace{}', icon: 'layers', onClick: () => ctx.editor.insertText('\\vspace{1em}\n') },
-      { label: '分页 \\newpage', icon: 'paper', onClick: () => ctx.editor.insertText('\\newpage\n') },
-      { label: '段落间距 \\par', icon: 'layers', onClick: () => ctx.editor.insertText('\\par\n') }
+      { label: '垂直间距 \\vspace{}', icon: 'vspace', onClick: () => ctx.editor.insertText('\\vspace{1em}\n') },
+      { label: '分页 \\newpage', icon: 'page-break', onClick: () => ctx.editor.insertText('\\newpage\n') },
+      { label: '段落间距 \\par', icon: 'pilcrow', onClick: () => ctx.editor.insertText('\\par\n') }
     ],
     env: () => {
       const groups = [
@@ -194,7 +194,7 @@ export function createRibbon() {
       const items = [];
       for (const [group, envs] of groups) {
         items.push({ group });
-        for (const env of envs) items.push({ label: env, icon: 'code', onClick: () => ctx.app.insertEnvironment(env) });
+        for (const env of envs) items.push({ label: env, icon: 'environment', onClick: () => ctx.app.insertEnvironment(env) });
       }
       return items;
     },
@@ -208,8 +208,8 @@ export function createRibbon() {
       { label: '文献管理器（.bib）', icon: 'book', onClick: () => ctx.dialogs.openBibManager() },
       { label: 'DOI / arXiv 抓取 BibTeX', icon: 'download', onClick: () => ctx.dialogs.openDoiFetch() },
       { separator: true },
-      { label: 'Markdown 预览与导出', icon: 'code', onClick: () => ctx.dialogs.openMarkdownTools() },
-      { label: ctx.state.overleafLive?.active ? 'LaTeXdiff 对比导出（仅本地）' : 'LaTeXdiff 对比导出', icon: 'code', disabled: Boolean(ctx.state.overleafLive?.active), onClick: () => ctx.cmd('export.latexdiff') },
+      { label: 'Markdown 预览与导出', icon: 'markdown', onClick: () => ctx.dialogs.openMarkdownTools() },
+      { label: ctx.state.overleafLive?.active ? 'LaTeXdiff 对比导出（仅本地）' : 'LaTeXdiff 对比导出', icon: 'diff', disabled: Boolean(ctx.state.overleafLive?.active), onClick: () => ctx.cmd('export.latexdiff') },
       { label: '交换图（quiver）…', icon: 'branch', onClick: () => ctx.cmd('insert.quiver') },
       { label: '批注（todonotes）', icon: 'message', onClick: () => ctx.app.insertTodo() },
       { group: '审阅' },
@@ -266,7 +266,7 @@ export function createRibbon() {
       sbLive.classList.toggle('off', isLive || !s.build.livePreview);
       sbLive.classList.toggle('is-disabled', isLive);
       sbLive.title = isLive ? 'Overleaf 实时模式下不启用本地自动编译' : '切换自动编译';
-      sbLive.innerHTML = isLive ? `${icon('eye')}云端手动编译` : `${icon('eye')}自动编译${s.build.livePreview ? '开' : '关'}`;
+      sbLive.innerHTML = isLive ? `${icon('auto-compile')}云端手动编译` : `${icon('auto-compile')}自动编译${s.build.livePreview ? '开' : '关'}`;
     }
     const toggleSidebarBtn = $('#toggleSidebarBtn');
     toggleSidebarBtn?.classList.toggle('active', !$('#sidebar')?.classList.contains('collapsed'));

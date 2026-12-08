@@ -1728,7 +1728,7 @@ export class EditorController {
       .map((b) => {
         const top = this.editor.getTopForLineNumber(b.startLine) - scrollTop;
         const active = this.hoveredBlock && this.hoveredBlock.startLine === b.startLine;
-        return `<div class="block-handle ${active ? 'visible' : ''}" data-start="${b.startLine}" data-end="${b.endLine}" style="top:${Math.max(0, top + 3)}px" title="拖动以重排该块">${icon('more')}</div>`;
+        return `<div class="block-handle ${active ? 'visible' : ''}" data-start="${b.startLine}" data-end="${b.endLine}" style="top:${Math.max(0, top + 3)}px" title="拖动以重排该块">${icon('grip')}</div>`;
       })
       .join('');
     for (const handle of Array.from(this.railEl.children)) {
@@ -2062,7 +2062,7 @@ export class EditorController {
         { separator: true },
         { label: '当前列左移', icon: 'chevron-left', onClick: () => this.tableCommand('moveColLeft') },
         { label: '当前列右移', icon: 'chevron-right', onClick: () => this.tableCommand('moveColRight') },
-        { label: '对齐各列 &', icon: 'wand', onClick: () => this.tableCommand('align') }
+        { label: '对齐各列 &', icon: 'align-columns', onClick: () => this.tableCommand('align') }
       );
     }
     if (latex) {
