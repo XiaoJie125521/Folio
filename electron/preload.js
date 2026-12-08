@@ -51,6 +51,7 @@ const api = {
   agent: {
     list: () => invoke('agent:list'), models:(id,refresh) => invoke('agent:models',id,refresh), environment: () => invoke('agent:environment'), loginCode:code => invoke('agent:login-code',code), status:id => invoke('agent:status',id), history:id => invoke('agent:history',id),
     start:(id,kind,request) => invoke('agent:start',id,kind,request), stop:() => invoke('agent:stop'),
+    workspace:() => invoke('agent:workspace'), livePending:() => invoke('agent:livePending'), livePush:files => invoke('agent:livePush',files), liveDiscard:files => invoke('agent:liveDiscard',files),
     onEvent: cb => on('agent:event',cb)
   },
   annotations: {

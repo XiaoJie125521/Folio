@@ -10,6 +10,12 @@ export function setupAgentPanel(panel, api) {
   agent.innerHTML = `
     <header class="agent-head"><select aria-label="Agent 服务商"></select><div class="agent-head-actions">${tool('history','最近对话','history')}${tool('new','新对话','plus')}${tool('detect','重新检测账号和工具','refresh')}${tool('settings','Agent 模式 AI 设置','sliders')}</div></header>
     <div class="agent-scroll"><div class="agent-recent"></div><div class="agent-messages" role="log" aria-live="polite"></div></div>
+    <section class="agent-review" aria-label="待推送到 Overleaf 的修改" hidden>
+      <header><strong></strong><button type="button" class="icon-btn sm" data-review-refresh title="重新检查" aria-label="重新检查">${icon('refresh')}</button></header>
+      <div class="agent-review-list"></div>
+      <small class="agent-review-note" hidden></small>
+      <footer><button type="button" class="btn btn-sm" data-review-discard>放弃选中</button><button type="button" class="btn btn-sm btn-primary" data-review-push>${icon('upload')}推送选中</button></footer>
+    </section>
     <div class="agent-account"><span role="status"></span><div class="agent-account-actions"><button type="button" class="btn btn-sm" data-login hidden></button><button type="button" class="btn btn-sm" data-browser hidden>打开登录页面</button><button type="button" class="btn btn-sm" data-copy hidden>复制链接</button><button type="button" class="btn btn-sm" data-stop hidden>结束</button></div></div>
     <form class="agent-code" hidden><input class="input input-sm" type="password" autocomplete="off" aria-label="授权码" placeholder="浏览器如有提供，请粘贴授权码"><button type="submit" class="btn btn-sm">确认</button></form>
     <form class="agent-compose"><textarea aria-label="消息" placeholder="给 Agent 发消息…" rows="2"></textarea>
@@ -27,6 +33,9 @@ export function setupAgentPanel(panel, api) {
   const login = find('[data-login]'), browser = find('[data-browser]'), stop = find('[data-stop]');
   let providers = [], history = [], current = null, auth = false, busy = '', loginUrl = '', generation = 0;
   let projectRoot = '';
+  let live = null, pendingChanges = [], reviewBusy = false;
+  const review = find('.agent-review'), reviewList = find('.agent-review-list'), reviewNote = find('.agent-review-note');
+  const reviewPush = find('[data-review-push]'), reviewDiscard = find('[data-review-discard]');
   let showingHistory = true, expand = false;
   function controls() {
     const antigravity = select.value === 'agy';
@@ -44,6 +53,7 @@ export function setupAgentPanel(panel, api) {
     stop.textContent = busy === 'message' ? '停止生成' : '取消登录';
     input.disabled = !auth || !projectRoot;
     form.querySelector('[type=submit]').disabled = input.disabled || !!busy || !input.value.trim();
+    renderReviewControls();
     const accountBadge = find('[data-account]');
     accountBadge.textContent = auth ? '已登录 · '+select.selectedOptions[0]?.textContent : '';
     accountBadge.title = accountBadge.textContent;
@@ -136,6 +146,97 @@ export function setupAgentPanel(panel, api) {
     }
     if (!showingHistory) scroll.scrollTop = scroll.scrollHeight;
   }
+  const kindLabels = {added:'新增',deleted:'删除',modified:'修改'};
+  function selectedFiles() {
+    return [...reviewList.querySelectorAll('input[type=checkbox]:checked')].map(box => box.value);
+  }
+  function renderReviewControls() {
+    const chosen = selectedFiles().length;
+    reviewPush.disabled = !!busy || reviewBusy || !chosen || !live?.writable;
+    reviewDiscard.disabled = !!busy || reviewBusy || !chosen;
+    find('[data-review-refresh]').disabled = !!busy || reviewBusy;
+  }
+  function renderReview() {
+    review.hidden = !live || !pendingChanges.length;
+    reviewList.replaceChildren();
+    if (review.hidden) return;
+    review.querySelector('header strong').textContent = `待推送到 Overleaf · ${pendingChanges.length} 个文件`;
+    for (const change of pendingChanges) {
+      const row = document.createElement('div');
+      row.className = 'agent-review-row';
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox'; box.value = change.file; box.checked = true;
+      box.onchange = renderReviewControls;
+      const kind = document.createElement('span');
+      kind.className = 'agent-review-kind agent-review-'+change.kind;
+      kind.textContent = kindLabels[change.kind];
+      const name = document.createElement('span');
+      name.className = 'agent-review-file';
+      name.textContent = change.file;
+      name.title = change.file;
+      label.append(box,kind,name);
+      row.append(label);
+      if (change.conflict) {
+        const flag = document.createElement('span');
+        flag.className = 'agent-review-conflict';
+        flag.textContent = '协作者也改了这里';
+        flag.title = '推送时会和协作者的修改合并，两边的文字都会保留，推送后请检查该文件。';
+        row.append(flag);
+      }
+      if (!change.binary && !change.large) {
+        const diff = document.createElement('button');
+        diff.type = 'button'; diff.className = 'icon-btn sm';
+        diff.title = diff.ariaLabel = '对比 '+change.file;
+        diff.innerHTML = icon('diff');
+        diff.onclick = () => ctx.dialogs.showDiff({title:change.file,subtitle:'Overleaf 云端 ↔ Agent 修改',leftLabel:'Overleaf 云端',rightLabel:'Agent 修改',left:change.left,right:change.right});
+        row.append(diff);
+      }
+      reviewList.append(row);
+    }
+    reviewNote.hidden = !!live.writable;
+    reviewNote.textContent = live.writable ? '' : '你对这个项目只有只读权限，修改无法推送。';
+    renderReviewControls();
+  }
+  async function loadPending() {
+    if (!live) { pendingChanges = []; renderReview(); return; }
+    const result = await api.agent.livePending();
+    pendingChanges = result?.live && Array.isArray(result.changes) ? result.changes : [];
+    if (result?.live) live.writable = result.writable !== false;
+    renderReview();
+  }
+  find('[data-review-refresh]').onclick = () => loadPending();
+  reviewPush.onclick = async () => {
+    const files = selectedFiles();
+    const chosen = pendingChanges.filter(c => files.includes(c.file));
+    const deletions = chosen.filter(c => c.kind === 'deleted');
+    const conflicts = chosen.filter(c => c.conflict);
+    const lines = [`将把 ${chosen.length} 个文件的修改推送到 Overleaf「${live.name}」，协作者会立刻看到。`];
+    if (deletions.length) lines.push('会删除云端文件：'+deletions.map(c=>c.file).join('、')+'。');
+    if (conflicts.length) lines.push('协作者也改过这些文件的同一处，推送后两边文字都会保留，请再检查：'+conflicts.map(c=>c.file).join('、')+'。');
+    const ok = await ctx.dialogs.confirm({title:'推送到 Overleaf',message:lines[0],detail:lines.slice(1).join(' '),confirmText:'推送',danger:deletions.length > 0});
+    if (!ok) return;
+    reviewBusy = true; renderReviewControls();
+    status.textContent = '正在推送到 Overleaf…';
+    const result = await api.agent.livePush(files);
+    reviewBusy = false;
+    const results = Array.isArray(result?.results) ? result.results : [];
+    const failed = results.filter(r => !r.ok);
+    status.textContent = result?.error || (failed.length
+      ? `已推送 ${results.length-failed.length} 个，${failed.length} 个失败：`+failed.map(r=>r.file+'（'+r.error+'）').join('；')
+      : `已推送 ${results.length} 个文件到 Overleaf。`);
+    await loadPending();
+  };
+  reviewDiscard.onclick = async () => {
+    const files = selectedFiles();
+    const ok = await ctx.dialogs.confirm({title:'放弃 Agent 的修改',message:`放弃这 ${files.length} 个文件的修改？本地副本会恢复成 Overleaf 云端的内容，Agent 的这些修改无法找回。`,confirmText:'放弃修改',danger:true});
+    if (!ok) return;
+    reviewBusy = true; renderReviewControls();
+    const result = await api.agent.liveDiscard(files);
+    reviewBusy = false;
+    status.textContent = result?.error || '';
+    await loadPending();
+  };
   async function refresh(forceModels = false) {
     const ticket = ++generation;
     const id = select.value || ctx.state.settings.agent?.provider;
@@ -156,14 +257,17 @@ export function setupAgentPanel(panel, api) {
     }
     const [account, records, project] = await Promise.all([
       provider?.installed ? api.agent.status(provider.id) : {},
-      api.agent.history(select.value), api.project.info()
+      api.agent.history(select.value), api.agent.workspace()
     ]);
     if (ticket !== generation || busy) return;
     projectRoot = project?.root || '';
+    live = project?.live ? project : null;
     const folder = find('.agent-project');
-    folder.title = projectRoot || '尚未打开项目';
-    folder.querySelector('span').textContent = projectRoot.split(/[\\/]/).filter(Boolean).pop() || folder.title;
-    folder.setAttribute('aria-label', projectRoot ? '当前项目 · '+projectRoot : folder.title);
+    folder.title = live ? 'Overleaf 实时项目 · '+live.name+'（Agent 在本地副本中修改，审阅后再推送）' : projectRoot || '尚未打开项目';
+    folder.querySelector('.ico').outerHTML = icon(live ? 'leaf' : 'folder');
+    folder.querySelector('span').textContent = live ? live.name : projectRoot.split(/[\\/]/).filter(Boolean).pop() || folder.title;
+    folder.setAttribute('aria-label', live ? 'Overleaf 项目 · '+live.name : projectRoot ? '当前项目 · '+projectRoot : folder.title);
+    void loadPending();
     auth = !!account.authenticated;
     history = Array.isArray(records) ? records : [];
     status.textContent = !provider?.installed ? '未检测到本机 '+(provider?.label || '工具')+'，安装后点击重新检测。' :
@@ -190,7 +294,10 @@ export function setupAgentPanel(panel, api) {
       busy=''; status.textContent=result?.error || '操作失败';
       if (kind==='message') { current=previous; input.value=text; showChat(); }
       controls();
-    } else if (kind==='message' && current) current.id=result.chatId;
+    } else {
+      if (kind==='message' && current) current.id=result.chatId;
+      if (result.skipped?.length) status.textContent = `正在处理…（${result.skipped.length} 个较大的资源文件未下载到本地副本）`;
+    }
   }
   login.onclick = () => {
     if (select.value === 'agy') return api.openExternal('https://antigravity.google/docs/cli/getting-started');
@@ -221,6 +328,7 @@ export function setupAgentPanel(panel, api) {
   api.project.onChange(event => {
     ++generation; reset(); catalogs.clear();
     projectRoot = event.root || '';
+    live = null; pendingChanges = []; renderReview();
     showChat();
     controls();
     if (!agent.hidden && !busy) refresh();
@@ -231,6 +339,9 @@ export function setupAgentPanel(panel, api) {
     ask.hidden=active; agent.hidden=!active;
     if (active && !busy) refresh();
   };
+  api.overleaf?.onLiveEvent?.(event => {
+    if (event?.type === 'status' && (event.status === 'connected' || event.status === 'disconnected') && !agent.hidden && !busy) refresh();
+  });
   api.agent.onEvent(async e => {
     if (e.provider && e.provider!==select.value) return;
     if (e.projectRoot && e.projectRoot !== projectRoot) {
@@ -257,6 +368,7 @@ export function setupAgentPanel(panel, api) {
       const records=await api.agent.history(select.value);
       if (ticket!==generation || !Array.isArray(records)) return;
       history=records; current=history.find(c=>c.id===e.chatId) || current; showChat();
+      if (live) await loadPending();
     }
   });
 }

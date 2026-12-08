@@ -2,7 +2,7 @@
 const path = require('node:path');
 const fsp = require('node:fs/promises');
 const crypto = require('node:crypto');
-const { OTClient } = require('./overleaf-ot');
+const { OTClient, lineDiffOp, merge3 } = require('./overleaf-ot');
 const { forwardResult } = require('./synctex-boxes');
 const { replaceFile } = require('./atomic-file');
 
@@ -1347,6 +1347,57 @@ class OverleafLiveManager {
       }
     }
     return null;
+  }
+
+  /** Every doc and file in the project, with its path relative to the project root. */
+  listEntities() {
+    return [...this.pathToEntity.values()].filter((e) => e.entityType === 'doc' || e.entityType === 'file');
+  }
+
+  /** The text Overleaf has for a doc right now: the joined copy, or a fresh read that skips the search cache. */
+  async fetchDocText(entityPathOrId) {
+    if (!this.active) throw new Error('尚未连接 Overleaf 实时项目');
+    const entity = this.pathToEntity.get(entityPathOrId) || this.idToEntity.get(entityPathOrId);
+    if (!entity || entity.entityType !== 'doc') throw new Error('云端项目未找到该文档');
+    const client = this.docs.get(entity.id);
+    if (client) return client.text;
+    const res = await this._requestBridge('joinDoc', { docId: entity.id }, 10000);
+    const text = (res.docLines || []).map((line) => decodeOverleafUtf8(line)).join('\n');
+    this.docTextCache.set(entity.id, text);
+    if (!this.docs.has(entity.id)) void this._requestBridge('leaveDoc', { docId: entity.id }, 4000).catch(() => {});
+    return text;
+  }
+
+  /**
+   * Writes `mine` into a doc as edits on top of whatever collaborators have done since `base`.
+   * The edits go out as an ordinary local OT update, and an editor that has the doc open gets
+   * them the way it gets a collaborator's. Resolves once Overleaf has acknowledged them.
+   */
+  async pushDocText(entityPathOrId, base, mine) {
+    this._requireWritable();
+    if (this.status !== 'connected') throw new Error('Overleaf 实时连接已断开，请等待重连后再推送');
+    const entity = this.pathToEntity.get(entityPathOrId) || this.idToEntity.get(entityPathOrId);
+    if (!entity || entity.entityType !== 'doc') throw new Error('云端项目未找到该文档');
+    const joinedHere = !this.docs.has(entity.id);
+    if (joinedHere) await this.joinDoc(entity.id);
+    const client = this.docs.get(entity.id);
+    const cloud = client.text;
+    const merged = merge3(base, mine, cloud);
+    const op = lineDiffOp(cloud, merged.text);
+    if (op.length) {
+      const packet = client.applyLocal(op);
+      if (packet) this._sendBridgeCmd('applyOtUpdate', { docId: entity.id, update: packet });
+      this.docTextCache.set(entity.id, client.text);
+      this.emitToRenderer({ type: 'remoteOp', docId: entity.id, path: entity.path, op, version: client.version, meta: { source: 'agent' } });
+    }
+    const deadline = Date.now() + 15000;
+    while (client.pending && this.docs.get(entity.id) === client && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const acknowledged = !client.pending;
+    if (joinedHere && this.docs.get(entity.id) === client && acknowledged) await this.leaveDoc(entity.id);
+    if (!acknowledged) throw new Error('Overleaf 未确认这次修改，请稍后检查该文件');
+    return { text: client.text, conflict: merged.conflict };
   }
 
   async readDocText(fileOrPath) {

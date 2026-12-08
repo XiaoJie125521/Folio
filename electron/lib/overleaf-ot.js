@@ -431,7 +431,105 @@ class OTClient {
   }
 }
 
+function splitLines(text) {
+  return String(text ?? '').match(/[^\n]*\n|[^\n]+$/g) || [];
+}
+
+/**
+ * The line ranges that differ between two texts, in order: `{ a0, a1, b0, b1 }` replaces
+ * lines [a0, a1) of `a` with lines [b0, b1) of `b`. An LCS keeps separate edits separate,
+ * so a collaborator's edit between two of them is left alone; past ~4M cells it falls back
+ * to one hunk around everything between the common head and tail.
+ */
+function lineHunks(a, b) {
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const n = a.length - head - tail;
+  const m = b.length - head - tail;
+  if (n === 0 && m === 0) return [];
+  if (n === 0 || m === 0 || n * m > 4e6) return [{ a0: head, a1: head + n, b0: head, b1: head + m }];
+  // lcs[i][j]: common lines between a[head+i..] and b[head+j..], row-major in one array.
+  const width = m + 1;
+  const lcs = new Uint32Array((n + 1) * width);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i * width + j] = a[head + i] === b[head + j]
+        ? lcs[(i + 1) * width + j + 1] + 1
+        : Math.max(lcs[(i + 1) * width + j], lcs[i * width + j + 1]);
+    }
+  }
+  const hunks = [];
+  let i = 0, j = 0, open = null;
+  const close = () => { if (open) { open.a1 = head + i; open.b1 = head + j; hunks.push(open); open = null; } };
+  while (i < n || j < m) {
+    if (i < n && j < m && a[head + i] === b[head + j]) { close(); i++; j++; continue; }
+    if (!open) open = { a0: head + i, b0: head + j };
+    if (j >= m || (i < n && lcs[(i + 1) * width + j] >= lcs[i * width + j + 1])) i++;
+    else j++;
+  }
+  close();
+  return hunks;
+}
+
+/** An OT op turning `oldText` into `newText`, one delete/insert pair per changed run of lines. */
+function lineDiffOp(oldText, newText) {
+  const a = splitLines(oldText);
+  const b = splitLines(newText);
+  const offsets = (lines) => {
+    const out = [0];
+    for (const line of lines) out.push(out[out.length - 1] + line.length);
+    return out;
+  };
+  const aOff = offsets(a);
+  const bOff = offsets(b);
+  const oldStr = String(oldText ?? '');
+  const newStr = String(newText ?? '');
+  const op = [];
+  let delta = 0;
+  for (const h of lineHunks(a, b)) {
+    const deleted = oldStr.slice(aOff[h.a0], aOff[h.a1]);
+    const inserted = newStr.slice(bOff[h.b0], bOff[h.b1]);
+    const p = aOff[h.a0] + delta;
+    if (deleted) op.push({ p, d: deleted });
+    if (inserted) op.push({ p, i: inserted });
+    delta += inserted.length - deleted.length;
+  }
+  return op;
+}
+
+/** Where each edit of a line diff sits in the original text, as [start, end) character ranges. */
+function editRanges(oldText, newText) {
+  const a = splitLines(oldText);
+  const starts = [0];
+  for (const line of a) starts.push(starts[starts.length - 1] + line.length);
+  return lineHunks(a, splitLines(newText)).map((h) => [starts[h.a0], starts[h.a1]]);
+}
+
+/**
+ * Three-way merge: apply what changed from `base` to `mine` on top of `theirs`.
+ * `conflict` is true when both sides touched the same lines; the merged text then keeps
+ * both sides' text the way OT does, and the caller should let a person look at it.
+ */
+function merge3(base, mine, theirs) {
+  const b = String(base ?? '');
+  const m = String(mine ?? '');
+  const t = String(theirs ?? '');
+  if (m === b || m === t) return { text: t, conflict: false };
+  if (t === b) return { text: m, conflict: false };
+  const mineOp = lineDiffOp(b, m);
+  const theirOp = lineDiffOp(b, t);
+  const ours = editRanges(b, m);
+  const others = editRanges(b, t);
+  const conflict = ours.some(([s1, e1]) => others.some(([s2, e2]) => (s1 < e2 && s2 < e1) || s1 === s2));
+  return { text: applyOp(t, transform(mineOp, theirOp, 'left')), conflict };
+}
+
 module.exports = {
+  splitLines,
+  lineDiffOp,
+  merge3,
   normalizeOp,
   compose,
   applyOp,

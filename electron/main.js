@@ -179,12 +179,40 @@ handle('grammar:restart', () => { ltex.stop(); return { ok: true }; });
 const { AgentSession } = require('./lib/agent-session');
 const agentSession = new AgentSession(send, USER_DATA, url => shell.openExternal(url));
 handle('agent:list', () => agentSession.list());
-handle('agent:models', (id, refresh) => agentSession.models(id,project.root,refresh === true));
+const { LiveAgentWorkspace } = require('./lib/overleaf-agent');
+const liveAgent = new LiveAgentWorkspace({ live: overleafLive, dir: path.join(USER_DATA, 'overleaf', 'agent') });
+// In Overleaf live mode there is no project folder: the agent works in a local copy of the cloud project.
+const agentRoot = () => overleafLive.active ? liveAgent.root() : project.root;
+let agentPreparing = false;
+handle('agent:models', (id, refresh) => agentSession.models(id,agentRoot(),refresh === true));
 handle('agent:environment', () => agentSession.environment());
 handle('agent:status', id => agentSession.status(id));
 handle('agent:login-code', code => agentSession.loginCode(code));
-handle('agent:history', id => agentSession.history(id, project.root));
-handle('agent:start', (id,kind,request) => agentSession.start(id, project.root,kind,{...request,cacheDir:project.root ? compiler.cacheDir() : ''}));
+handle('agent:history', id => agentSession.history(id, agentRoot()));
+handle('agent:workspace', () => {
+  const live = overleafLive.state();
+  return overleafLive.active
+    ? { root: liveAgent.root(), live: true, name: live.name || 'Overleaf', writable: Boolean(live.writable) }
+    : { root: project.root || '', live: false, name: '', writable: true };
+});
+handle('agent:start', async (id,kind,request) => {
+  if (kind !== 'message' || !overleafLive.active) return agentSession.start(id, project.root,kind,{...request,cacheDir:project.root ? compiler.cacheDir() : ''});
+  if (agentPreparing || agentSession.job) throw Error('请先结束当前操作');
+  agentPreparing = true;
+  let prepared;
+  try { prepared = await liveAgent.prepare(); } finally { agentPreparing = false; }
+  const result = agentSession.start(id, prepared.root, kind, {...request, cacheDir:''});
+  return prepared.skipped.length ? {...result, skipped:prepared.skipped} : result;
+});
+handle('agent:livePending', () => liveAgent.pending());
+handle('agent:livePush', files => {
+  if (agentSession.job || agentPreparing) throw Error('Agent 仍在运行，请等它结束后再推送');
+  return liveAgent.push(files);
+});
+handle('agent:liveDiscard', files => {
+  if (agentSession.job || agentPreparing) throw Error('Agent 仍在运行，请等它结束后再操作');
+  return liveAgent.discard(files);
+});
 handle('agent:stop', () => agentSession.stop());
 const codeTools = new CodeTools({ tex, store, project, userData: USER_DATA });
 
