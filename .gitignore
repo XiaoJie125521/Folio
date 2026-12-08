@@ -11,3 +11,6 @@ Thumbs.db
 # build output of the sample projects
 .latex_cache/
 samples/demo/main.pdf
+
+# reference images for the design work; never committed
+/Apple 主题.zip

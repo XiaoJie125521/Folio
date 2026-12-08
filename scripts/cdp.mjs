@@ -56,7 +56,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function findPage() {
   for (let i = 0; i < 80; i++) {
     if (launchError) throw launchError;
-    if (child.exitCode !== null) throw new Error(`Electron exited before CDP was ready (code ${child.exitCode})`);
+    if (child.exitCode !== null) {
+      const hint = createRequire(import.meta.url)('./electron-sandbox.cjs').sandboxHint(fs.readFileSync(logPath, 'utf8'));
+      throw new Error(hint || `Electron exited before CDP was ready (code ${child.exitCode})`);
+    }
     try {
       const list = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json());
       const page = list.find((p) => p.type === 'page' && p.webSocketDebuggerUrl);
