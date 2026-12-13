@@ -751,8 +751,11 @@ class OverleafLiveManager {
       if (clsiServerId) this.lastClsiServerId = clsiServerId;
       const files = Array.isArray(data?.outputFiles) ? data.outputFiles : [];
 
-      const logFile = files.find((f) => f.type === 'log' || f.path === 'output.log' || /\.log$/i.test(f.path || ''));
-      const pdfFile = files.find((f) => f.type === 'pdf' || f.path === 'output.pdf' || /\.pdf$/i.test(f.path || ''));
+      // Only output.pdf and output.log are this build's. Overleaf also lists every other file left
+      // in the compile folder (a figure deleted from the project stays there), with type 'pdf',
+      // sometimes ahead of output.pdf, so picking by type showed that figure as the document.
+      const logFile = files.find((f) => f.path === 'output.log');
+      const pdfFile = files.find((f) => f.path === 'output.pdf');
       const urlBuildMatch = String(pdfFile?.url || logFile?.url || '').match(/\/build\/([a-f0-9-]+)\//i);
       const resolvedBuildId = String(pdfFile?.build || data?.buildId || urlBuildMatch?.[1] || '');
       if (resolvedBuildId) this.lastBuildId = resolvedBuildId;

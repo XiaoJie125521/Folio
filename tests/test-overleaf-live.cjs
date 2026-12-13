@@ -238,6 +238,7 @@ const {
     const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'folio-ol-compile-'));
     const httpCalls = [];
     let compileStatus = 'success';
+    let extraOutputs = [];
 
     const mockSession = {
       request: async (route, options = {}) => {
@@ -251,6 +252,7 @@ const {
             compileGroup: 'standard',
             clsiServerId: 'clsi-9',
             outputFiles: [
+              ...extraOutputs,
               { url: `/project/${projectId}/build/b-42/output/output.pdf`, type: 'pdf', path: 'output.pdf', build: 'b-42' },
               { url: `/project/${projectId}/build/b-42/output/output.log`, type: 'log', path: 'output.log', build: 'b-42' }
             ]
@@ -297,6 +299,20 @@ const {
     assert.equal(httpCalls[0].options.headers['X-CSRF-Token'], 'csrf-compile');
     assert.equal(JSON.parse(httpCalls[0].options.body).rootResourcePath, 'main.tex');
     assert.ok(httpCalls.some((c) => c.route.includes('/output.pdf?') && c.route.includes('compileGroup=standard') && c.route.includes('clsiserverid=clsi-9')));
+
+    // Overleaf lists every file left in the compile folder as output, a figure deleted from the
+    // project included, and may list it before the build's own PDF and log: the preview must
+    // still get output.pdf.
+    extraOutputs = [
+      { url: `/project/${projectId}/build/b-43/output/figs/old-plot.pdf`, type: 'pdf', path: 'figs/old-plot.pdf', build: 'b-43' },
+      { url: `/project/${projectId}/build/b-43/output/old.log`, type: 'log', path: 'old.log', build: 'b-43' }
+    ];
+    const stale = await manager.compile();
+    extraOutputs = [];
+    assert.equal(stale.ok, true, stale.error);
+    assert.equal(stale.buildId, 'b-42');
+    assert.equal(await fsp.readFile(stale.pdf, 'utf8'), '%PDF-1.7\n%mock\n');
+    assert.ok(!httpCalls.some((c) => c.route.includes('old-plot.pdf') || c.route.includes('old.log')));
 
     // Forward SyncTeX
     const fwd = await manager.synctexForward(`${overleafRoot(projectId)}/sections/intro.tex`, 12, 1);
