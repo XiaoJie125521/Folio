@@ -18,6 +18,7 @@ const HANDWRITE_EXTRAS = [['\\mathbb{R}', 'ℝ'], ['\\mathbb{N}', 'ℕ'], ['\\ma
 import { TEMPLATES, buildWizardDocument, NEW_PROJECT_DEFAULTS } from './templates.js';
 import { parseBib, entryToBibtex, emptyEntry, suggestKey, formatAuthors } from './bib.js';
 import { renderMarkdown, mdToLatex } from './markdown.js';
+import { isMarkdownPath, imageLinkPath, markdownImage, dataUrlExt, pastedImageName } from './md-image.js';
 import { ENVIRONMENTS, wrapCommandFor } from './latex.js';
 
 let activeModal = null;
@@ -650,14 +651,47 @@ export function createDialogs() {
   }
 
   /* ------------------------------------------------------------ image dialog */
+  /** Where images for the active document go: the project's image folder, or one beside a lone note. */
+  function imageFolder(notePath) {
+    const imageDir = ctx.state.settings.files.imageDir || 'figures';
+    const base = ctx.state.project.root || (notePath ? notePath.replace(/[\\/][^\\/]*$/, '') : '');
+    return base ? { dir: joinPath(base, imageDir), imageDir } : null;
+  }
+
+  /** Puts `text` at the cursor of the active editor, replacing the selection. */
+  function insertAtCursor(text) {
+    const editor = ctx.editor.editor;
+    if (!ctx.editor.model || !editor) return false;
+    editor.executeEdits('folio-insert-image', [{ range: editor.getSelection(), text, forceMoveMarkers: true }]);
+    editor.focus();
+    return true;
+  }
+
+  /** Cmd+V of an image in a Markdown note: save it and link it at the cursor, no dialog. */
+  async function pasteMarkdownImage(dataUrl) {
+    const notePath = ctx.state.activePath;
+    const folder = imageFolder(notePath);
+    if (!folder || !isMarkdownPath(notePath)) return openImageDialog({ dataUrl, source: 'clipboard' });
+    const saved = await ctx.api.fs.saveImage(folder.dir, pastedImageName(dataUrlExt(dataUrl)), dataUrl);
+    if (!saved?.ok) return toast({ type: 'error', title: '保存图片失败', body: saved?.error || '' });
+    const editor = ctx.editor.editor;
+    const selection = editor?.getSelection();
+    const alt = selection && !selection.isEmpty() ? ctx.editor.model.getValueInRange(selection) : '';
+    insertAtCursor(markdownImage(alt, imageLinkPath(notePath, saved.path)));
+    ctx.app.refreshAssets();
+  }
+
   async function openImageDialog({ dataUrl = '', source = '' } = {}) {
-    if (!ctx.state.project.root) {
+    const notePath = ctx.state.activePath;
+    const md = isMarkdownPath(notePath);
+    const folder = imageFolder(md ? notePath : '');
+    if (!folder) {
       toast({ type: 'warn', title: '请先打开项目文件夹', body: '图片会保存到项目的 figures/ 目录中' });
       return;
     }
     let imagePath = '';
     let pendingImage = dataUrl;
-    const imageDir = ctx.state.settings.files.imageDir || 'figures';
+    const imageDir = folder.imageDir;
     const body = `
       <div class="img-dialog">
         <div class="img-preview" id="imgPreview">${dataUrl ? `<img src="${dataUrl}" />` : `<div class="img-empty">${icon('image')}<span>选择本地图片或直接粘贴剪贴板图片</span></div>`}</div>
@@ -667,20 +701,21 @@ export function createDialogs() {
             <button class="btn btn-sm" id="imgPaste">${icon('copy')}从剪贴板粘贴</button>
           </div>
           <div class="field"><label>文件名</label><input class="input" id="imgName" value="figure" /></div>
-          <div class="row">
+          ${md ? `<div class="field"><label>说明文字</label><input class="input" id="imgCaption" value="" placeholder="图片的替代文字，可留空" /></div>
+          <div class="field"><label>显示宽度（像素，可留空）</label><input class="input" id="imgWidth" value="" placeholder="如 480" inputmode="numeric" /></div>` : `<div class="row">
             <div class="field" style="flex:1"><label>宽度</label><input class="input" id="imgWidth" value="0.8" /></div>
             <div class="field" style="width:90px"><label>单位</label><select class="input" id="imgUnit"><option>\\linewidth</option><option>\\textwidth</option><option>cm</option><option>in</option><option>pt</option></select></div>
           </div>
           <div class="field"><label>Caption</label><input class="input" id="imgCaption" value="示例图片" /></div>
           <div class="field"><label>Label</label><input class="input input-mono" id="imgLabel" value="fig:example" /></div>
           <div class="field"><label>浮动位置</label><input class="input" id="imgPos" value="htbp" /></div>
-          <label class="row" style="font-size:12px;gap:6px"><input type="checkbox" id="imgCentered" checked /> 居中（\\centering）</label>
+          <label class="row" style="font-size:12px;gap:6px"><input type="checkbox" id="imgCentered" checked /> 居中（\\centering）</label>`}
           <div class="field-hint">保存路径：${escapeHtml(imageDir)}/ （可在 设置 → 文件与备份 中修改）</div>
         </div>
       </div>`;
     const m = modal({
       title: '插入图片',
-      subtitle: '自动保存到项目 figures 目录并生成 figure 环境',
+      subtitle: md ? `保存到 ${imageDir} 目录并插入 Markdown 图片` : '自动保存到项目 figures 目录并生成 figure 环境',
       iconName: 'image',
       width: 820,
       body,
@@ -690,7 +725,7 @@ export function createDialogs() {
         const setPreview = (url) => {
           preview.innerHTML = url ? `<img src="${url}" />` : `<div class="img-empty">${icon('image')}<span>选择本地图片或直接粘贴剪贴板图片</span></div>`;
         };
-        let selectedExt = 'png';
+        let selectedExt = dataUrl ? dataUrlExt(dataUrl) : 'png';
         root.querySelector('#imgChoose').addEventListener('click', async () => {
           const res = await ctx.api.dialog.openFiles({ filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'pdf', 'eps', 'svg'] }] });
           if (!res.ok || !res.paths.length) return;
@@ -715,19 +750,31 @@ export function createDialogs() {
         root.querySelector('[data-dialog-btn]').addEventListener('click', close);
         root.querySelector('#imgInsert').addEventListener('click', async () => {
           if (!pendingImage && !imagePath) return toast({ type: 'warn', title: '请先选择一张图片' });
-          const dir = joinPath(ctx.state.project.root, imageDir);
+          const dir = folder.dir;
           let rel = '';
+          let savedPath = '';
           let filename = (root.querySelector('#imgName').value.trim() || 'figure') + '.' + (selectedExt === 'jpg' ? 'jpeg' : selectedExt);
           if (imagePath && !pendingImage) {
             // copy existing file
             const bin = await ctx.api.fs.readBinary(imagePath);
             if (!bin.ok) return;
             const saved = await ctx.api.fs.saveImage(dir, filename, bin.base64);
+            if (!saved.ok) return toast({ type: 'error', title: '保存图片失败', body: saved.error });
+            savedPath = saved.path;
             rel = `${imageDir}/${baseName(saved.path)}`;
           } else {
             const saved = await ctx.api.fs.saveImage(dir, filename, pendingImage);
             if (!saved.ok) return toast({ type: 'error', title: '保存图片失败', body: saved.error });
+            savedPath = saved.path;
             rel = `${imageDir}/${baseName(saved.path)}`;
+          }
+          if (md) {
+            const alt = root.querySelector('#imgCaption').value;
+            const width = root.querySelector('#imgWidth').value;
+            close();
+            insertAtCursor(markdownImage(alt, imageLinkPath(notePath, savedPath), width));
+            ctx.app.refreshAssets();
+            return;
           }
           const widthVal = root.querySelector('#imgWidth').value.trim() || '0.8';
           const unit = root.querySelector('#imgUnit').value;
@@ -1362,6 +1409,7 @@ export function createDialogs() {
     confirm,
     showText,
     showDiff,
+    pasteMarkdownImage,
     openTemplates,
     openNewProject,
     openTableWizard,

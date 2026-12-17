@@ -1085,20 +1085,26 @@ export class EditorController {
     // Enter / auto-completion behaviour
     this.editor.onKeyDown((e) => this.onKeyDown(e));
 
-    // paste images
-    this.editor.getDomNode()?.addEventListener('paste', (e) => {
+    // Paste images. On the container: getDomNode() is null until a model is attached, so a
+    // listener added here never got registered. Capture phase, because Monaco's EditContext
+    // input swallows the paste event before it bubbles up.
+    this.editor.getContainerDomNode().addEventListener('paste', (e) => {
       const items = Array.from(e.clipboardData?.items || []);
       const image = items.find((i) => i.type.startsWith('image/'));
       if (image) {
         e.preventDefault();
+        e.stopPropagation();
         const file = image.getAsFile();
         if (file) {
           const reader = new FileReader();
-          reader.onload = () => ctx.cmd('insert.imageData', reader.result, 'clipboard');
+          // Markdown notes take the image straight away; LaTeX opens the figure dialog.
+          reader.onload = () => /\.(md|markdown)$/i.test(ctx.state.activePath || '')
+            ? ctx.dialogs.pasteMarkdownImage(reader.result)
+            : ctx.cmd('insert.imageData', reader.result, 'clipboard');
           reader.readAsDataURL(file);
         }
       }
-    });
+    }, true);
 
     ctx.on('project:opened', () => this.refreshMathZones());
   }
